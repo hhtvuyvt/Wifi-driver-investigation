@@ -22,7 +22,7 @@ UCHAR   Phase2_Table_End[16] = { 0 };
 // ── RegisterDeviceOrReportAnomaly ──
 PVOID   g_DriverObject = NULL;
 PVOID   g_DeviceContext = NULL;
-ULONG   g_InitState = 0;
+RTL_ETW_REGISTRATION_STATE g_EtwRegState = { 0 };
 ULONG   g_OperationMode = 0;
 KSPIN_LOCK  g_DeviceListLock = 0;
 LIST_ENTRY  g_DeviceList = { 0 };

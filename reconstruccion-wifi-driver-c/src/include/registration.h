@@ -27,16 +27,23 @@ __int64 __fastcall RegisterDeviceOrReportAnomaly(
 // Funciones internas
 VOID     LogEventInit(VOID);
 VOID     RegisterDevicesOrWmi(PDRIVER_OBJECT, PCUNICODE_STRING);
-VOID     InitCallbackState(PULONG, PVOID, PVOID);
 VOID     CleanupCallbackState(VOID);
 NTSTATUS EtwRegisterIfNotRegistered(LPCGUID, PVOID, PVOID, PREGHANDLE);
-VOID     EtwEnableCallback(VOID);
 VOID     InitModuleA(VOID);
 VOID     InitModuleB(VOID);
 VOID     InitModuleC(VOID);
 NTSTATUS NdisRegisterMiniport(PDRIVER_OBJECT, PCUNICODE_STRING, PVOID);
 VOID     InitGlobalDebugContext(VOID);
 VOID     memset_wrapper(PVOID, int, SIZE_T, ULONG);
+ULONG NTAPI EtwEnableCallback(
+	_In_ LPCGUID SourceId,
+	_In_ ULONG IsEnabled,
+	_In_ UCHAR Level,
+	_In_ ULONGLONG MatchAnyKeyword,
+	_In_ ULONGLONG MatchAllKeyword,
+	_In_ PEVENT_FILTER_DESCRIPTOR FilterData,
+	_Inout_ PVOID CallbackContext
+);
 
 // Logging
 __int64  LogSimple(PVOID Ctx, ULONG Tag, PVOID Data);

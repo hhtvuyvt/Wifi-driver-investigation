@@ -7,15 +7,15 @@ __int64 __fastcall RegisterDeviceOrReportAnomaly(
 	LogEventInit();
 	*(PVOID*)((PUCHAR)g_DeviceContext + 0x40) = NULL; // CurrentIrp
 	RegisterDevicesOrWmi(DriverObject, RegistryPath);
-	InitCallbackState(&g_InitState, NULL, NULL);
+	InitCallbackState(&g_EtwRegState, NULL, NULL);
 
-	if (g_InitState > 4) {
+	if (g_EtwRegState.InitState > 4) {
 		ULONG64 etwData = (ULONG64)DriverObject;
 		ULONG etwLen[2] = { RegistryPath->Length, 0 };
 		EVENT_DATA_DESCRIPTOR descs[5] = { 0 };
 		descs[0].Ptr = (ULONGLONG)&etwData; descs[0].Size = 8;
 		descs[1].Ptr = (ULONGLONG)etwLen; descs[1].Type = 2;
-		EtwWriteWrapper((ULONG)(ULONG_PTR)&g_InitState, dword_140594EB9, NULL, NULL, 5, descs);
+		EtwWriteWrapper((ULONG)(ULONG_PTR)&g_EtwRegState.InitState, (unsigned __int8*)dword_140594EB9, NULL, NULL, 5, descs);
 	}
 
 	EtwRegisterIfNotRegistered(&g_EtwProviderGuid, (PVOID)EtwEnableCallback,
@@ -98,7 +98,7 @@ ERROR_CLEANUP:
 	{
 		REGHANDLE saved = g_EtwSystemRegHandle;
 		g_EtwSystemRegHandle = 0;
-		g_InitState = 0;
+		g_EtwRegState.InitState = 0;
 		EtwUnregister(saved);
 	}
 	CleanupCallbackState();

@@ -158,6 +158,7 @@
 		<ClCompile Include="src\threading.c" />
 		<ClCompile Include="src\globals.c" />
 		<ClCompile Include="src\logging.c" />
+		<ClCompile Include="src\init_callback_state.c" />
 	</ItemGroup>
 	<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 	<ImportGroup Label="ExtensionTargets">

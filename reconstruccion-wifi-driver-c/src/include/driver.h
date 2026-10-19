@@ -51,7 +51,7 @@ extern UCHAR            Phase2_Table_End[16];
 // RegisterDeviceOrReportAnomaly
 extern PVOID            g_DriverObject;
 extern PVOID            g_DeviceContext;
-extern ULONG            g_InitState;
+extern RTL_ETW_REGISTRATION_STATE g_EtwRegState;
 extern ULONG            g_OperationMode;
 extern KSPIN_LOCK       g_DeviceListLock;
 extern LIST_ENTRY       g_DeviceList;
