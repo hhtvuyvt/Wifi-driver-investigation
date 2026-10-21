@@ -254,6 +254,60 @@ typedef struct _NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS {
 } NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS;
 
 // ================================================================
+// BATCH_INDICATION_CONTEXT (Sub-estructura de 40 bytes / 0x28)
+// Probablemente contiene una LIST_ENTRY, KSPIN_LOCK y contadores
+// ================================================================
+typedef struct _BATCH_INDICATION_CONTEXT {
+	// Como no hemos analizado el interior de estos 40 bytes, 
+	// lo dejamos como un bloque opaco por ahora, pero ya sabemos su propósito.
+	UCHAR Reserved[0x28];
+} BATCH_INDICATION_CONTEXT, * PBATCH_INDICATION_CONTEXT;
+
+// ================================================================
+// CHNL_COMM_CONTEXT (Sub-estructura de 24 bytes / 0x18)
+// Probablemente gestiona la cola de comandos hacia el firmware.
+// Tamaño típico: LIST_ENTRY (16) + KSPIN_LOCK (8) = 24 bytes.
+// ================================================================
+typedef struct _CHNL_COMM_CONTEXT {
+	UCHAR Reserved[0x18];
+	// TODO: Desglosar en LIST_ENTRY CommandQueue y KSPIN_LOCK Lock 
+	// cuando analicemos las funciones que usan esta estructura.
+} CHNL_COMM_CONTEXT, * PCHNL_COMM_CONTEXT;
+
+// ================================================================
+// DOT11D_CONTEXT (Sub-estructura de 4416 bytes / 0x1140)
+// Gestiona las regulaciones de dominio (país, canales, potencia Tx)
+// ================================================================
+typedef struct _DOT11D_CONTEXT {
+	// Tamaño total: 0x1140 (4416 bytes)
+	// Probablemente contiene tablas de países, límites de potencia, 
+	// y un sub-contexto inicializado por sub_14011816C.
+	UCHAR Reserved[0x1140];
+} DOT11D_CONTEXT, * PDOT11D_CONTEXT;
+
+// ================================================================
+// PORT_COMMON_INFO (Actualizado con Dot11d)
+// ================================================================
+typedef struct _PORT_COMMON_INFO {
+	PWIFI_ADAPTER             ParentAdapter;            // +0x0000 (Back-pointer)
+	UCHAR                     Unknown1[0x8888];         // +0x0008 a +0x8887
+
+	PBATCH_INDICATION_CONTEXT BatchIndicationContext;   // +0x8888 (Puntero, 8 bytes)
+	PCHNL_COMM_CONTEXT        ChnlCommContext;          // +0x8890 (Puntero, 8 bytes)
+
+	UCHAR                     Unknown2[0x30];           // +0x8898 a +0x88C7 (48 bytes de relleno)
+
+	// HALLAZGO de sub_1401118C0 (Tag 93):
+	PDOT11D_CONTEXT           Dot11dContext;            // +0x88C8 (Puntero a buffer de 0x1140)
+
+	UCHAR                     Unknown3[0x18];           // +0x88D0 a +0x88E7 (24 bytes de relleno)
+
+	PVOID                     QueueHead1;               // +0x88E8
+	PVOID                     QueueHead2;               // +0x88F0
+	UCHAR                     Unknown4[0x14];           // +0x88F8 a +0x890B (Hasta 0x8930)
+} PORT_COMMON_INFO, * PPORT_COMMON_INFO;
+
+// ================================================================
 // WIFI_ADAPTER (placeholder ~8.5MB)
 // ================================================================
 
