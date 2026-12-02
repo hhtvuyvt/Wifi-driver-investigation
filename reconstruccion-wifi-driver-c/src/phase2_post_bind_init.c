@@ -8,29 +8,25 @@
 
 NTSTATUS Phase2_PostBindInit(VOID)
 {
-    PUCHAR start = Phase2_Table;
-    PUCHAR end = Phase2_Table + sizeof(Phase2_Table);
+    // Empezamos en el primer elemento de la tabla
+    PPHASE2_ENTRY entry = Phase2_Table;
 
-    // Sanity check anti-tamper [HECHO]
-    if (start > end)
-        return STATUS_INVALID_IMAGE_FORMAT;
+    // Recorremos la tabla hasta encontrar el centinela (Size == 0)
+    while (entry != NULL && entry->Size != 0) {
 
-    PPHASE2_ENTRY entry = (PPHASE2_ENTRY)start;
-
-    while ((PUCHAR)entry < end) {
         // Validar magic del entry [HECHO]
-        if (entry->Size != PHASE2_ENTRY_SIZE)
+        if (entry->Size != PHASE2_ENTRY_SIZE) {
             return STATUS_INFO_LENGTH_MISMATCH;
+        }
 
         // Invocar InitFn si existe [HECHO]
         // Sin error check: tolerancia a fallos
         if (entry->InitFn != NULL) {
-            PHASE2_INIT_FN fn = (PHASE2_INIT_FN)entry->InitFn;
-            entry->InitResult = fn();
+            entry->InitResult = entry->InitFn();
         }
 
-        // Siguiente entry [HECHO]
-        entry = (PPHASE2_ENTRY)((PUCHAR)entry + PHASE2_ENTRY_SIZE);
+        // Avanzar al siguiente entry
+        entry++;
     }
 
     return STATUS_SUCCESS;

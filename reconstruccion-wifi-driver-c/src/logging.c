@@ -18,6 +18,9 @@
 
 #define LOG_EVENT_TYPE      43      // 0x2B
 
+// Declaración del proveedor de telemetría (definido en globals.c)
+extern RTL_TRACE_PROVIDER g_TraceProvider;
+
 // ================================================================
 // LogSimple
 // ================================================================
@@ -189,14 +192,17 @@ NTSTATUS EtwWriteWrapper(
 // [HECHO] Patrón repetido en TODAS las funciones del driver
 // ================================================================
 
-BOOLEAN ShouldLog(ULONG MinTipoBus)
+BOOLEAN ShouldLog(UCHAR MinLevel)
 {
-	// [STUB] Verificar contra DeviceObject real cuando esté completo
-	// if (DeviceObject != &g_DeviceListHead_Sentinel
-	//     && g_DeviceListHead_Sentinel->TipoBus >= MinTipoBus
-	//     && (g_DeviceListHead_Sentinel->Flags & 2) != 0)
-	//     return TRUE;
-	UNREFERENCED_PARAMETER(MinTipoBus);
+	// Si el proveedor no está habilitado, no loguear
+	if (g_TraceProvider.Enabled == 0) return FALSE;
+
+	// Si el nivel configurado es menor al mínimo solicitado, no loguear
+	if (g_TraceProvider.Level < MinLevel) return FALSE;
+
+	// Verificar la máscara de keywords (bit 1 = 0x2, común para logs básicos)
+	if ((g_TraceProvider.KeywordMask & 0x2) == 0) return FALSE;
+
 	return TRUE;
 }
 
@@ -208,7 +214,5 @@ BOOLEAN ShouldLog(ULONG MinTipoBus)
 
 PVOID GetLogContextPtr(VOID)
 {
-	// [STUB] Cuando DeviceObject tenga struct completo:
-	// return ((PDEVICE_LIST_HEAD)DeviceObject)->ContextPtr;
-	return DeviceObject;
+	return &g_TraceProvider;
 }

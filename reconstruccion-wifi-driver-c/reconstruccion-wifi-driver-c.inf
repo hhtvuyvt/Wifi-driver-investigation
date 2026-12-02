@@ -1,14 +1,16 @@
 ;
 ; reconstruccion-wifi-driver-c.inf
+; Reconstrucción con fines educativos del driver Realtek rtwlane.sys
+; Modelo: WDI (WiFi Driver Interface) para PCI
 ;
 
 [Version]
 Signature   = "$WINDOWS NT$"
-Class       = System ; TODO: specify appropriate Class
-ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318} ; TODO: specify appropriate ClassGuid
+Class       = Net
+ClassGuid   = {4d36e972-e325-11ce-bfc1-08002be10318}
 Provider    = %ManufacturerName%
 CatalogFile = reconstruccion-wifi-driver-c.cat
-DriverVer   = ; TODO: set DriverVer in stampinf property pages
+; DriverVer se actualiza automáticamente con StampInf
 PnpLockdown = 1
 
 [DestinationDirs]
@@ -21,42 +23,52 @@ DefaultDestDir = 13
 reconstruccion-wifi-driver-c.sys = 1,,
 
 ;*****************************************
-; Install Section
+; Instalación
 ;*****************************************
 
 [Manufacturer]
-%ManufacturerName% = Standard,NT$ARCH$.10.0...16299 ; %13% support introduced in build 16299
+; CORREGIDO: NT$ARCH$.10.0...16299 restringe a Windows 10 build 16299+
+; Esto es OBLIGATORIO porque usamos DIRID 13 (DriverStore)
+%ManufacturerName% = DeviceList, NT$ARCH$.10.0...16299
 
-[Standard.NT$ARCH$.10.0...16299]
-%reconstruccion-wifi-driver-c.DeviceDesc% = reconstruccion-wifi-driver-c_Device, Root\reconstruccion-wifi-driver-c ; TODO: edit hw-id
+[DeviceList.NT$ARCH$.10.0...16299]
+; Hardware IDs del chip Realtek RTL8822CE (de más específico a más genérico)
+%DeviceDesc% = rtwlane_Device, PCI\VEN_10EC&DEV_C822&SUBSYS_85F7103C&REV_00
+%DeviceDesc% = rtwlane_Device, PCI\VEN_10EC&DEV_C822&SUBSYS_85F7103C
+%DeviceDesc% = rtwlane_Device, PCI\VEN_10EC&DEV_C822
 
-[reconstruccion-wifi-driver-c_Device.NT]
-CopyFiles = File_Copy
+; -------------- Instalación del dispositivo
+[rtwlane_Device.NT]
+CopyFiles = CopyFiles_Ndi
 
-[File_Copy]
+[CopyFiles_Ndi]
 reconstruccion-wifi-driver-c.sys
 
-;-------------- Service installation
-[reconstruccion-wifi-driver-c_Device.NT.Services]
-AddService = reconstruccion-wifi-driver-c,%SPSVCINST_ASSOCSERVICE%, reconstruccion-wifi-driver-c_Service_Inst
+; -------------- Registro del Servicio
+[rtwlane_Device.NT.Services]
+AddService = reconstruccion-wifi-driver-c, %SPSVCINST_ASSOCSERVICE%, rtwlane_Service_Inst
 
-; -------------- reconstruccion-wifi-driver-c driver install sections
-[reconstruccion-wifi-driver-c_Service_Inst]
-DisplayName    = %reconstruccion-wifi-driver-c.SVCDESC%
-ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
-StartType      = 3               ; SERVICE_DEMAND_START
-ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+[rtwlane_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1                  ; SERVICE_KERNEL_DRIVER
+StartType      = 3                  ; SERVICE_DEMAND_START
+ErrorControl   = 1                  ; SERVICE_ERROR_NORMAL
 ServiceBinary  = %13%\reconstruccion-wifi-driver-c.sys
 
-[reconstruccion-wifi-driver-c_Device.NT.Wdf]
-KmdfService = reconstruccion-wifi-driver-c, reconstruccion-wifi-driver-c_wdfsect
+; -------------- Configuración KMDF/WDF
+[rtwlane_Device.NT.Wdf]
+KmdfService = reconstruccion-wifi-driver-c, rtwlane_wdfsect
 
-[reconstruccion-wifi-driver-c_wdfsect]
+[rtwlane_wdfsect]
 KmdfLibraryVersion = $KMDFVERSION$
+
+;*****************************************
+; Strings
+;*****************************************
 
 [Strings]
 SPSVCINST_ASSOCSERVICE = 0x00000002
-ManufacturerName = "<Your manufacturer name>" ;TODO: Replace with your manufacturer name
-DiskName = "reconstruccion-wifi-driver-c Installation Disk"
-reconstruccion-wifi-driver-c.DeviceDesc = "reconstruccion-wifi-driver-c Device"
-reconstruccion-wifi-driver-c.SVCDESC = "reconstruccion-wifi-driver-c Service"
+ManufacturerName       = "Realtek Semiconductor Corp. (Reconstrucción Educativa)"
+DiskName               = "Realtek WiFi Driver Reconstruction Disk"
+DeviceDesc             = "Realtek RTL8822CE 802.11ac PCIe Adapter (Reconstruido)"
+ServiceDesc            = "Realtek WiFi Driver Service"
