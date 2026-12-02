@@ -1,33 +1,46 @@
 // ================================================================
-// Phase2_PostBindInit — Gate 2 de DriverEntry
-// Documentacion: docs/Phase2_PostBindInit.md
-// Direccion original: 0x14007BF30
+// phase2_post_bind_init.c — Implementación de FxStubInitTypes
+// Función estándar del stub de KMDF para inicializar contextos WDF
+// Dirección original: 0x14007BF30
 // ================================================================
 
 #include "include/driver.h"
 
-NTSTATUS Phase2_PostBindInit(VOID)
+// Declaraciones externas de la tabla de tipos (definidas en globals.c)
+extern WDF_OBJECT_CONTEXT_TYPE_INFO Phase2_Table_Start[];
+extern WDF_OBJECT_CONTEXT_TYPE_INFO Phase2_Table_End[];
+
+// ================================================================
+// FxStubInitTypes
+// ================================================================
+
+NTSTATUS FxStubInitTypes(VOID)
 {
-    // Empezamos en el primer elemento de la tabla
-    PPHASE2_ENTRY entry = Phase2_Table;
+    PWDF_OBJECT_CONTEXT_TYPE_INFO currentTypeInfo;
 
-    // Recorremos la tabla hasta encontrar el centinela (Size == 0)
-    while (entry != NULL && entry->Size != 0) {
-
-        // Validar magic del entry [HECHO]
-        if (entry->Size != PHASE2_ENTRY_SIZE) {
-            return STATUS_INFO_LENGTH_MISMATCH;
-        }
-
-        // Invocar InitFn si existe [HECHO]
-        // Sin error check: tolerancia a fallos
-        if (entry->InitFn != NULL) {
-            entry->InitResult = entry->InitFn();
-        }
-
-        // Avanzar al siguiente entry
-        entry++;
+    // 1. Verificación anti-tamper: start <= end
+    if (Phase2_Table_Start > Phase2_Table_End) {
+        return STATUS_INVALID_IMAGE_FORMAT; // 0xC000007B
     }
 
+    // 2. Recorrer la tabla de tipos de contexto
+    currentTypeInfo = Phase2_Table_Start;
+
+    while (currentTypeInfo < Phase2_Table_End) {
+        // 3. Verificar que el tamaño de la estructura sea correcto (0x28 = 40 bytes)
+        if (currentTypeInfo->Size != 0x28) {
+            return STATUS_INFO_LENGTH_MISMATCH; // 0xC0000004
+        }
+
+        // 4. Si hay una función de resolución de tipo único, llamarla y guardar el resultado
+        if (currentTypeInfo->EvtDriverGetUniqueContextType != NULL) {
+            currentTypeInfo->UniqueType = currentTypeInfo->EvtDriverGetUniqueContextType();
+        }
+
+        // 5. Avanzar al siguiente elemento de la tabla (0x28 bytes)
+        currentTypeInfo = (PWDF_OBJECT_CONTEXT_TYPE_INFO)((PUCHAR)currentTypeInfo + 0x28);
+    }
+
+    // 6. Éxito
     return STATUS_SUCCESS;
 }

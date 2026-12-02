@@ -3,7 +3,7 @@
 // Prototipos de funciones internas del framework WDF
 extern NTSTATUS WdfVersionBind(PDRIVER_OBJECT, PUNICODE_STRING, PWDF_BIND_INFO, PVOID*);
 extern NTSTATUS WdfBindClassTable(PWDF_BIND_INFO);
-extern NTSTATUS Phase2_PostBindInit(VOID);
+extern NTSTATUS FxStubInitTypes(VOID);
 
 // Estructura para evitar "magic numbers" en los offsets de pWdfGlobals
 typedef struct _WDF_GLOBALS_CUSTOM {
@@ -38,7 +38,7 @@ NTSTATUS DriverEntry(
 
     // 4. Cadena de inicialización con rollback automático
     if ((status = WdfBindClassTable(&g_WdfBindInfo)) < 0 ||
-        (status = Phase2_PostBindInit()) < 0 ||
+        (status = FxStubInitTypes()) < 0 ||
         (status = (NTSTATUS)RealtekDriverMain(DriverObject, RegistryPath)) < 0)
     {
         EvtDriverCleanup_Or_Destructor();
