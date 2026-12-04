@@ -28,7 +28,8 @@
 VOID RtwRegisterMiniportWrapper(
     _In_ PDRIVER_OBJECT DriverObject,
     _In_ PCUNICODE_STRING RegistryPath,
-    _Inout_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS NdisChars); // <--- ESTE ; ES OBLIGATORIO
+    _Inout_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS NdisChars
+);
 
 // ================================================================
 // Funciones internas

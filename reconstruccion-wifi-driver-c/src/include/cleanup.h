@@ -3,7 +3,8 @@
 
 #include "wdf_types.h"
 
+// CORREGIDO: Retorno cambió de VOID a NTSTATUS
 NTSTATUS EvtDriverCleanup_Or_Destructor(VOID);
-void     PreUnbind_Cleanup(PWDF_BIND_INFO BindInfo);
+NTSTATUS FxStubUnbindClasses(PWDF_BIND_INFO BindInfo);
 
-#endif
+#endif // CLEANUP_H

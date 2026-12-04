@@ -122,7 +122,6 @@ extern UCHAR                 g_SubCompName_Terminator[16];
 // ================================================================
 // Declaraciones de funciones de Logging y Driver Main
 // ================================================================
-extern RTL_TRACE_PROVIDER g_TraceProvider;
 
 // Prototipos de funciones (definidas en logging.c y stubs.c)
 PVOID GetLogContextPtr(VOID);

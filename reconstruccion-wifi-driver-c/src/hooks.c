@@ -1,15 +1,24 @@
 #include "include/driver.h"
 
-void Custom_Realtek_DriverUnload(PDRIVER_OBJECT DriverObject)
+// ================================================================
+// FxStubDriverUnload
+// ================================================================
+VOID FxStubDriverUnload(_In_ PDRIVER_OBJECT DriverObject)
 {
-	typedef void (*UNLOAD_FN)(PDRIVER_OBJECT);
-	UNLOAD_FN original = (UNLOAD_FN)g_Original_DriverUnload;
-	if (original != NULL && original != Custom_Realtek_DriverUnload)
-		original(DriverObject);
-	EvtDriverCleanup_Or_Destructor();
+    // 1. Llamar al unload original si existe y no somos nosotros mismos (evita recursión infinita)
+    if (g_Original_DriverUnload != NULL && g_Original_DriverUnload != (PDRIVER_UNLOAD)FxStubDriverUnload) {
+        g_Original_DriverUnload(DriverObject);
+    }
+
+    // 2. Ejecutar la limpieza personalizada del driver (unbind de clases WDF, etc.)
+    EvtDriverCleanup_Or_Destructor();
 }
 
-__int64 j_EvtDriverCleanup(void)
+// ================================================================
+// j_EvtDriverCleanup
+// ================================================================
+__int64 j_EvtDriverCleanup(VOID)
 {
-	return (__int64)EvtDriverCleanup_Or_Destructor();
+    // El NTSTATUS (32 bits) se extiende a 64 bits por convención de llamada x64
+    return (__int64)EvtDriverCleanup_Or_Destructor();
 }

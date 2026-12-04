@@ -53,7 +53,7 @@ NTSTATUS DriverEntry(
         if (DriverObject->DriverUnload != NULL) {
             g_Original_DriverUnload = DriverObject->DriverUnload;
         }
-        DriverObject->DriverUnload = Custom_Realtek_DriverUnload;
+        DriverObject->DriverUnload = FxStubDriverUnload;
     }
     else if (wdfGlobals->Flags & 0x2) {
         // Hook B: Interceptamos el callback interno de limpieza
