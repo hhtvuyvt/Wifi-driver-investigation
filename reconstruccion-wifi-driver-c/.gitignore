@@ -14,3 +14,6 @@ Debug/
 Release/
 .vs/
 *.sdf
+
+# Permitir todo dentro de la carpeta docs (incluso carpetas llamadas .sys o .exe)
+!docs/**
