@@ -216,3 +216,15 @@ PVOID GetLogContextPtr(VOID)
 {
 	return &g_TraceProvider;
 }
+
+// ================================================================
+// ShouldLogVerbose — helper para verificar si logging verbose está activo
+// ================================================================
+BOOLEAN ShouldLogVerbose(VOID)
+{
+	// Verifica que el proveedor no sea nulo y el nivel sea > 4
+	if (g_TraceProvider.TipoBus > 4) {
+		return TRUE;
+	}
+	return FALSE;
+}

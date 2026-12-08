@@ -1,3 +1,7 @@
+// ================================================================
+// work_queues.h — Declaraciones de colas de trabajo
+// ================================================================
+
 #ifndef WORK_QUEUES_H
 #define WORK_QUEUES_H
 
@@ -7,8 +11,8 @@
 #define ETW_TAG_PHASE_END       91
 #define FLAG_TRACING_ENABLED    0x40000000
 
-__int64 __fastcall NdisSetupCallbacks(PVOID DriverObject, PVOID NdisHandle);
-NTSTATUS InitNamedQueue(PNAMED_QUEUE Queue, const char* Name);
+// Funciones principales
+VOID     InitNamedQueue(PNAMED_QUEUE Queue, const char* Name);
 VOID     InitMemoryQueue(VOID);
 VOID     InitWifiQueues(VOID);
 VOID     InitTimerQueues(VOID);
@@ -19,4 +23,7 @@ VOID     PostTraceInitC(VOID);
 VOID     PostTraceInitD(VOID);
 VOID     PostTraceInitE(VOID);
 
-#endif
+// Callback de setup NDIS
+__int64 __fastcall NdisSetupCallbacks(PVOID DriverObject, PVOID NdisHandle);
+
+#endif // WORK_QUEUES_H

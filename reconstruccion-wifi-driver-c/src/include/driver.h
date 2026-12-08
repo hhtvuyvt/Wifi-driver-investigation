@@ -128,4 +128,6 @@ PVOID GetLogContextPtr(VOID);
 BOOLEAN ShouldLog(UCHAR MinLevel);
 NTSTATUS RealtekDriverMain(PDRIVER_OBJECT DriverObject, PCUNICODE_STRING RegistryPath);
 
+BOOLEAN ShouldLogVerbose(VOID);
+
 #endif // DRIVER_H
