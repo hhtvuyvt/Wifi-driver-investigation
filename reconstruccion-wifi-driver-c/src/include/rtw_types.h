@@ -1,0 +1,212 @@
+// ================================================================
+// rtw_types.h — Estructuras internas reconstruidas de Realtek (rtwlane.sys)
+// ================================================================
+
+#ifndef RTW_TYPES_H
+#define RTW_TYPES_H
+
+#include <ntddk.h>
+#include <ndis.h>
+#include <dot11wdi.h>
+#include <wdf.h>
+#include "threading.h"
+
+// ================================================================
+// 1. Estructuras de Contexto Global y Subcomponentes
+// ================================================================
+typedef struct _DEVICE_SUB_COMPONENT {
+    ULONG State;
+    PCSTR Name;
+    PVOID Context;
+    ULONG Flags;
+    PVOID IsActive;
+} DEVICE_SUB_COMPONENT, * PDEVICE_SUB_COMPONENT;
+
+typedef struct _RTW_DEVICE_CONTEXT {
+    PIRP                 CurrentIrp;
+    DEVICE_SUB_COMPONENT SubComponents[6];
+    UCHAR                Reserved[0x100];
+} RTW_DEVICE_CONTEXT, * PRTW_DEVICE_CONTEXT;
+
+typedef struct _RTW_GLOBAL_DRIVER_CONTEXT {
+    UCHAR          Reserved[0x5C];
+    PDRIVER_OBJECT DriverObject;            // +0x5C
+    WCHAR          RegistryPathBuffer[260]; // +0x64 (0x208 bytes)
+} RTW_GLOBAL_DRIVER_CONTEXT, * PRTW_GLOBAL_DRIVER_CONTEXT;
+
+// ================================================================
+// 2. Telemetría / WPP / ETW Tracing
+// ================================================================
+typedef struct _RTL_ETW_PROVIDER_TRAITS {
+    GUID   ProviderGuid;    // +0x00 (16 bytes)
+    USHORT TraitsSize;      // +0x10 (2 bytes)
+} RTL_ETW_PROVIDER_TRAITS, * PRTL_ETW_PROVIDER_TRAITS;
+
+typedef struct _RTL_ETW_REGISTRATION_STATE {
+    ULONG     State;
+    PVOID     TraitsDataPtr; // Apunta a TraitsSize (+0x10 de RTL_ETW_PROVIDER_TRAITS)
+    PWSTR     ProviderName;
+    PWSTR     GroupName;
+    REGHANDLE RegHandle;
+} RTL_ETW_REGISTRATION_STATE, * PRTL_ETW_REGISTRATION_STATE;
+
+typedef struct _RTL_TRACE_PROVIDER {
+    PVOID     ContextPtr;   // +0x00: TRACEHANDLE de sesión WPP
+    UCHAR     Reserved1[0x20];
+    UCHAR     Enabled;      // +0x28
+    UCHAR     Level;        // +0x29
+    USHORT    Padding;      // +0x2A
+    ULONG     KeywordMask;  // +0x2C
+} RTL_TRACE_PROVIDER, * PRTL_TRACE_PROVIDER;
+
+C_ASSERT(FIELD_OFFSET(RTL_TRACE_PROVIDER, Level) == 0x29);
+C_ASSERT(FIELD_OFFSET(RTL_TRACE_PROVIDER, KeywordMask) == 0x2C);
+
+ETWENABLECALLBACK EtwEnableCallback;
+
+// ================================================================
+// 3. Estructuras WDI / Puerto Común (PORT_COMMON_INFO)
+// ================================================================
+typedef struct _PORT_COMMON_INFO {
+    UCHAR          Reserved0[0xDF8];
+    PVOID          NdisWdiInitParameters;   // +0xDF8
+    UCHAR          Reserved1[0x08];
+    RTW_THREAD_CTX TaskThread;              // +0xE08 (0x60 bytes)
+    RTW_THREAD_CTX PropertyThread;          // +0xE68 (0x60 bytes)
+    UCHAR          Reserved2[0x3A0];
+    ULONG          WdiVersion;              // +0x1268
+    UCHAR          Reserved3[0x765C];
+    PVOID          Dot11dContext;           // +0x88C8
+} PORT_COMMON_INFO, * PPORT_COMMON_INFO;
+
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, NdisWdiInitParameters) == 0xDF8);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, TaskThread) == 0xE08);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, PropertyThread) == 0xE68);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, WdiVersion) == 0x1268);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, Dot11dContext) == 0x88C8);
+
+// ================================================================
+// 4. Máquina de Estados y Contexto del Adaptador Wi-Fi (WIFI_ADAPTER)
+// ================================================================
+typedef struct _ADAPTER_STATE_MACHINE {
+    UCHAR Count;            // +0x00: Número de transiciones registradas (máx 32)
+    UCHAR Padding[3];       // +0x01
+    ULONG States[32];       // +0x04: Historial de estados (0x80 bytes)
+} ADAPTER_STATE_MACHINE, * PADAPTER_STATE_MACHINE;
+
+C_ASSERT(sizeof(ADAPTER_STATE_MACHINE) == 0x84);
+
+// Subestructura HAL (+0x648 en WIFI_ADAPTER) — Tamaño exacto: 0x2768 bytes
+typedef struct _WIFI_ADAPTER_SUB_648 {
+    UCHAR       Reserved0[0x40];
+    NDIS_HANDLE MiniportAdapterHandle;      // +0x40 (confirmado en NdisAllocateAdapterMemory)
+    UCHAR       Reserved0b[0x18];
+    ULONG       Status_0x60;                // +0x60: 1 = Adaptador abierto
+    UCHAR       Reserved1[0x0C];
+    KSPIN_LOCK  ThreadCountLock;            // +0x70
+    KIRQL       ThreadCountSavedIrql;       // +0x78
+    UCHAR       Padding79[7];               // +0x79
+    NDIS_EVENT  AllThreadsStoppedEvent;     // +0x80 (0x18 bytes)
+    INT         ActiveThreadCount;          // +0x98
+    ULONG       NdisVersionInitFlag;        // +0x9C
+    ULONG       NdisVersion;                // +0xA0
+    UCHAR       Reserved2[0x1338];
+    ULONG       MagicValue_13DC;            // +0x13DC (0x926)
+    UCHAR       Reserved3[0xE30];
+    PVOID       PowerCallbackHandle1;       // +0x2210
+    PVOID       PowerCallbackHandle2;       // +0x2218
+    UCHAR       Reserved4[0x1FE];
+    UCHAR       Flag_0x241E;                // +0x241E
+    UCHAR       Reserved5[0x2D4];
+    UCHAR       Flag_0x26F3;                // +0x26F3
+    UCHAR       InterruptThreadEnableFlag;  // +0x26F4
+    UCHAR       InterruptConfigByte;        // +0x26F5
+    UCHAR       PostInitExtraFlag;          // +0x26F6
+    UCHAR       ReservedEnd[0x71];          // +0x26F7 .. +0x2768
+} WIFI_ADAPTER_SUB_648, * PWIFI_ADAPTER_SUB_648;
+
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, MiniportAdapterHandle) == 0x40);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, Status_0x60) == 0x60);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, ThreadCountLock) == 0x70);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, MagicValue_13DC) == 0x13DC);
+C_ASSERT(sizeof(WIFI_ADAPTER_SUB_648) == 0x2768);
+
+// Estructura principal del adaptador Wi-Fi — Tamaño exacto: 0x81B690 bytes
+typedef struct _WIFI_ADAPTER {
+    NDIS_HANDLE            MiniportAdapterHandle;   // +0x00
+    PDEVICE_OBJECT         PhysicalDeviceObject;    // +0x08
+    PDEVICE_OBJECT         FunctionalDeviceObject;  // +0x10
+    PDEVICE_OBJECT         NextDeviceObject;        // +0x18
+    WDFDEVICE              WdfDevice;               // +0x20
+    CHAR                   DeviceStackDepth;        // +0x28
+    UCHAR                  Pad_29[0x7B];            // +0x29 .. +0xA4
+    UCHAR                  Pad_A4[0x348];           // +0xA4 .. +0x3EC (incluye PnpWorkItem en +0x314)
+    UCHAR                  Pad_3EC[0x25C];          // +0x3EC .. +0x648 (incluye Flag en +0x3EC + 0x34)
+    PWIFI_ADAPTER_SUB_648  HalData;                 // +0x648
+    UCHAR                  Pad_650[0x48];           // +0x650 .. +0x698
+    UCHAR                  Pad_698[0x40];           // +0x698 .. +0x6D8
+    PPORT_COMMON_INFO      PortCommonInfo;          // +0x6D8
+    UCHAR                  Pad_6E0[0x1C8];          // +0x6E0 .. +0x8A8
+    PVOID                  BufferCache_0x8A8;       // +0x8A8
+    UCHAR                  Pad_8B0[0x22C];          // +0x8B0 .. +0xADC
+    UCHAR                  FailedFlag_0xADC;        // +0xADC
+    UCHAR                  PnPFlag_ADD;             // +0xADD
+    UCHAR                  Pad_ADE[0x6A];           // +0xADE .. +0xB48
+    PVOID                  VTable_0xB48;            // +0xB48
+    UCHAR                  Pad_B50[0x320];          // +0xB50 .. +0xE70
+    PVOID                  CommandContext_0xE70;    // +0xE70
+    UCHAR                  Pad_E78[0x72];           // +0xE78 .. +0xEEA
+    UCHAR                  IsActive_EEA;            // +0xEEA
+    UCHAR                  Flag_EEB;                // +0xEEB
+    UCHAR                  HardwareChipType;        // +0xEEC
+    UCHAR                  Pad_EED[0x62C013];       // +0xEED .. +0x62CF00
+    UCHAR                  Pad_62CF00[0x1EA8A4];    // +0x62CF00 .. +0x8177A4
+    UCHAR                  LargeZeroBuffer[0xA00];  // +0x8177A4 .. +0x8181A4
+    UCHAR                  Pad_8181A4[0x2C8];       // +0x8181A4 .. +0x81846C
+    UCHAR                  HaltingFlag_0x81846C;    // +0x81846C
+    UCHAR                  Pad_81846D[0xF63];       // +0x81846D .. +0x8193D0
+    RTW_THREAD_CTX         RxInterruptThread;       // +0x8193D0 (Pad_8181A4 + 0x122C)
+    UCHAR                  Pad_819430[0x08];        // +0x819430 .. +0x819438
+    RTW_THREAD_CTX         InterruptThread;         // +0x819438 (Pad_8181A4 + 0x1294)
+    UCHAR                  Pad_819498[0x20C4];      // +0x819498 .. +0x81B55C
+    ADAPTER_STATE_MACHINE  StateMachine;            // +0x81B55C (0x84 bytes)
+    UCHAR                  Pad_81B5E0[0xA8];        // +0x81B5E0 .. +0x81B688
+    VOID(*VirtualCallTable)(VOID);                  // +0x81B688 (0x08 bytes)
+} WIFI_ADAPTER, * PWIFI_ADAPTER;
+
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, Pad_3EC) == 0x3EC);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HalData) == 0x648);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, PortCommonInfo) == 0x6D8);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, FailedFlag_0xADC) == 0xADC);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HardwareChipType) == 0xEEC);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, LargeZeroBuffer) == 0x8177A4);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HaltingFlag_0x81846C) == 0x81846C);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, RxInterruptThread) == 0x8193D0);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, InterruptThread) == 0x819438);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, StateMachine) == 0x81B55C);
+C_ASSERT(sizeof(WIFI_ADAPTER) == 0x81B690);
+
+// ================================================================
+// 5. Prototipos globales de inicialización y logging
+// ================================================================
+PVOID    InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT Table);
+VOID     LogEventInit(VOID);
+VOID     RegisterDevicesOrWmi(VOID);
+ULONG    NTAPI InitCallbackState(_Inout_ PRTL_ETW_REGISTRATION_STATE Context, _In_opt_ PWSTR ProviderName, _In_opt_ PWSTR GroupName);
+VOID     CleanupCallbackState(VOID);
+NTSTATUS EtwRegisterIfNotRegistered(VOID);
+VOID     InitModuleA(VOID);
+VOID     InitModuleB(VOID);
+VOID     InitModuleC(VOID);
+
+VOID     InitGlobalDebugContext(VOID);
+VOID     Stub_DevicePnP_CancelOidHandler(VOID);
+
+NTSTATUS LogSimple(_In_ PVOID ContextPtr, _In_ ULONG Tag, _In_ const VOID* LogData);
+NTSTATUS LogEventNoName(_In_ PVOID ContextPtr, _In_ ULONG Tag, _In_ const VOID* LogData, _In_ ULONG ErrorCode);
+NTSTATUS LogRich(_In_ PVOID ContextPtr, _In_ ULONG Tag, _In_ const VOID* LogData, _In_ ULONG P1, _In_ ULONG P2, _In_ ULONG P3);
+NTSTATUS LogNamedEvent(_In_ PVOID ContextPtr, _In_ ULONG Tag, _In_ const VOID* LogData, _In_opt_ const char* Name);
+
+NTSTATUS EtwWriteWrapper(_In_ __int64 ProviderContext, _In_ const UCHAR* EventMetadata, _In_opt_ LPCGUID ActivityId, _In_opt_ LPCGUID RelatedActivityId, _In_ ULONG UserDataCount, _Inout_ PEVENT_DATA_DESCRIPTOR UserData);
+
+#endif // RTW_TYPES_H

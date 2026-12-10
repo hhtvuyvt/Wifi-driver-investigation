@@ -1,21 +1,21 @@
 ---
 tags:
 aliases:
-  - Phase2_PostBindInit, sub_14007BF30, Gate 2
+  - FxStubInitTypes, Phase2_PostBindInit, sub_14007BF30, Gate 2
 status: complete
 date: 2026-03-09
 ---
-# Phase2_PostBindInit
+# FxStubInitTypes
 
 **Gate 2** de [[DriverEntry]] — un **guard anti-patching puro**. No
-hace ninguna inicialización real. Solo verifica que la tabla Phase2
-esté coherente en memoria y retorna éxito o `STATUS_INVALID_IMAGE_FORMAT`.
+hace ninguna inicialización real. Comprueba el orden de los límites
+`Phase2_Table_Start` y `Phase2_Table_End`, y retorna éxito o
+`STATUS_INVALID_IMAGE_FORMAT`.
 
-> **[HECHO]** A pesar del nombre ("Post Bind Init"), la función
-> **no inicializa nada**. Es un sanity check idéntico al de
+> **[HECHO]** El nombre del símbolo en el binario es `FxStubInitTypes`;
+> `Phase2_PostBindInit` era un nombre provisional de esta nota.
+> La función **no inicializa nada**. Es un sanity check similar al de
 > [[WdfBindClassTable]] y [[PreUnbind_Cleanup]].
->
-> El nombre correcto sería `ValidatePhase2Table`.
 
 ---
 
@@ -33,7 +33,7 @@ esté coherente en memoria y retorna éxito o `STATUS_INVALID_IMAGE_FORMAT`.
 ## 2. Firma y Convención
 
 ```c
-__int64 Phase2_PostBindInit(void);
+NTSTATUS FxStubInitTypes(void);
 ```
 
 **Sin argumentos.** Lee directamente de memoria estática.
@@ -45,28 +45,45 @@ __int64 Phase2_PostBindInit(void);
 ## 3. Código completo
 
 ```c
-__int64 Phase2_PostBindInit()
+NTSTATUS FxStubInitTypes(void)
 {
-    if (&Phase2_Table_Start <= &Phase2_Table_End)
-        return 0;                // STATUS_SUCCESS
-    else
-        return 3221225595LL;    // 0xC000007B = STATUS_INVALID_IMAGE_FORMAT
+    ULONG_PTR startAddress = (ULONG_PTR)&g_Phase2TableBoundaries.Start[0];
+    ULONG_PTR endAddress = (ULONG_PTR)&g_Phase2TableBoundaries.End;
+
+    if (startAddress > endAddress)
+        return STATUS_INVALID_IMAGE_FORMAT;
+
+    return STATUS_SUCCESS;
 }
 ```
+
+En la reconstrucción, `g_Phase2TableBoundaries` representa los dos límites
+como un único bloque, con `End` a `+0x10` respecto de `Start`.
 
 **Asm:**
 
 ```x64asm
-lea     rcx, Phase2_Table_Start
-lea     rdx, Phase2_Table_End
-cmp     rcx, rdx
-jbe     short ok
+lea     rax, [Phase2_Table_Start]
+lea     rdi, [Phase2_Table_End]
+cmp     rax, rdi
+jbe     valid_range
 mov     eax, 0C000007Bh          ; STATUS_INVALID_IMAGE_FORMAT
-retn
-ok:
+jmp     epilogue
+
+valid_range:
+lea     rax, [Phase2_Table_End]
+cmp     rax, rdi                 ; End == End
+jnc     success                  ; siempre salta
+; Código inalcanzable: valida Size, invoca el callback y avanza 0x28 bytes.
+success:
 xor     eax, eax                 ; STATUS_SUCCESS
-retn
+epilogue:
+ret
 ```
+
+El bloque inalcanzable también contiene una ruta que devolvería
+`STATUS_INFO_LENGTH_MISMATCH` (`0xC0000004`), pero no forma parte del
+comportamiento efectivo de esta build.
 
 ---
 
@@ -74,7 +91,7 @@ retn
 
 ```mermaid
 flowchart TD
-    Start(["<b>Phase2_PostBindInit</b><br/>(void)"])
+    Start(["<b>FxStubInitTypes</b><br/>(void)"])
     Start --> Check{"&Phase2_Table_Start<br/><= &Phase2_Table_End?"}
     Check -->|"SÍ (normal)"| OK["return <b>0</b><br/>STATUS_SUCCESS"]
     Check -->|"NO (corrupto)"| Err["return <b>0xC000007B</b><br/>STATUS_INVALID_IMAGE_FORMAT"]
@@ -97,7 +114,7 @@ flowchart TD
 | `3221225595` | `0xC000007B` | `STATUS_INVALID_IMAGE_FORMAT` | "El formato de la imagen es inválido" |
 
 > **[HECHO]** Si las direcciones de la tabla quedan invertidas
-> (por parcheo o corrupción), el driver **se niega a cargar** con
+> (por modificación del binario), el driver **se niega a cargar** con
 > este error. El I/O Manager de Windows lo reporta como fallo de
 > carga del driver.
 
@@ -108,12 +125,11 @@ flowchart TD
 | Función | Gate | Check | Error | ¿Hace algo más? |
 |---------|------|-------|-------|-----------------|
 | [[WdfBindClassTable]] | Gate 1 | `Header > Entries` | `0xC000007B` | Loop muerto |
-| **[[Phase2_PostBindInit]]** | **Gate 2** | **`Start > End`** | **`0xC000007B`** | **No — solo check** |
+| **`FxStubInitTypes`** | **Gate 2** | **`Start > End`** | **`0xC000007B`** | **No — solo check; loop muerto** |
 | [[PreUnbind_Cleanup]] | Cleanup | `entry == Header \|\| start > end` | No retorna error | Loop muerto |
 
-**[HECHO]** Los tres usan el mismo patrón: comparar punteros de
-inicio y fin de una tabla. Si están invertidos, la memoria fue
-corrompida o el binario fue parcheado.
+**[HECHO]** Gate 2 compara los límites y, si el rango es válido,
+compara `End` consigo mismo. El segundo salto siempre evita el loop.
 
 ---
 
@@ -124,9 +140,9 @@ corrompida o el binario fue parcheado.
 | `Phase2_Table_Start` | `UCHAR[]` | Read (dirección) | Inicio de la tabla |
 | `Phase2_Table_End` | `UCHAR[]` | Read (dirección) | Fin de la tabla |
 
-> **[HIPÓTESIS]** La tabla Phase2 podría haber contenido entries
-> de inicialización en una versión anterior del driver. En esta
-> compilación está vacía (o las direcciones son adyacentes).
+> **[HECHO]** El ensamblador conserva código para iterar entradas de
+> `0x28` bytes, pero la comparación `End` contra `End` evita siempre
+> ese bloque en esta build.
 
 ---
 
@@ -136,7 +152,7 @@ En [[DriverEntry]] los tres gates están en cortocircuito:
 
 ```c
 if ((status = WdfBindClassTable(&g_WdfBindInfo)) < 0 ||    // Gate 1
-    (status = Phase2_PostBindInit()) < 0 ||                 // Gate 2
+    (status = FxStubInitTypes()) < 0 ||                     // Gate 2
     (status = RegisterDeviceOrReportAnomaly(...)) < 0)      // Gate 3
 {
     EvtDriverCleanup_Or_Destructor();
@@ -162,9 +178,9 @@ solo se ejecuta con **binario manipulado**.
 |---|----------|------|---------|
 | 1 | No hace inicialización | **Nombre engañoso** | Solo sanity check anti-patching |
 | 2 | `0xC000007B` = `STATUS_INVALID_IMAGE_FORMAT` | **Anti-patching** | Niega carga si memoria corrupta |
-| 3 | Mismo patrón en 3 funciones | **Defensivo** | `start > end` check repetido |
+| 3 | Guard de límites | **Defensivo** | Comprueba `Start <= End`; el loop es inalcanzable |
 | 4 | Sin argumentos | **Ofuscación** | Lee de memoria estática directamente |
-| 5 | Función más simple del driver | **Minimalista** | 2 instrucciones + return |
+| 5 | Loop de inicialización muerto | **Código inalcanzable** | `End` se compara consigo mismo y se salta el loop |
 | 6 | Solo falla con binario parcheado | **Defensivo** | En uso normal siempre retorna 0 |
 
 ---
@@ -191,7 +207,7 @@ originalmente había código de init aquí.
 
 | Nombre                | Dirección     | Estado          |
 | --------------------- | ------------- | --------------- |
-| `Phase2_PostBindInit` | `0x14007BF30` | ✅ Ya renombrado |
+| `FxStubInitTypes` | `0x14007BF30` | ✅ Nombre del símbolo |
 | `Phase2_Table_Start`  | `0x140A7BAE0` | ✅ Ya renombrado |
 | `Phase2_Table_End`    | `0x140A7BAF0` | ✅ Ya renombrado |
 

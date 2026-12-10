@@ -30,9 +30,9 @@ NDIS_STATUS __fastcall WdiAllocateAdapter(
 );
 ````
 
-**Retorna:** `NDIS_STATUS` (`0` / `STATUS_SUCCESS` o código de error NDIS/NTSTATUS). **Registrado como:** `AllocateAdapterHandler` en [[RtwRegisterMiniportWrapper]] (`NdisMRegisterWdiMiniportDriver`). **Llamado por:** Framework WDI / NDIS durante la creación del adaptador.
+**Retorna:** `NDIS_STATUS` (`0` / `STATUS_SUCCESS` o código de error NDIS/NTSTATUS). **Registrado como:** `AllocateAdapterHandler` en [[RtwRegisterMiniportWrapper]] (`RtwRegisterMiniportWrapper`). **Llamado por:** Framework WDI / NDIS durante la creación del adaptador.
 
-  
+
 
 ## 2. Mapa de Control de Flujo
 
@@ -122,7 +122,7 @@ flowchart TD
 
 En el pseudocódigo de Ghidra, los pasos se registran de forma secuencial en `Adapter[1].Pad_A4 + (ulonglong)Adapter[1].Pad_A4[0x24] * 4 + 0x28` incrementando `Adapter[1].Pad_A4[0x24]` (a diferencia de la nota previa que indicaba `0x81B55C` como array `ULONG`):
 
-  
+
 
 |**Orden**|**Valor**|**Después de**|**Descripción**|
 |---|---|---|---|
@@ -144,8 +144,8 @@ En el pseudocódigo de Ghidra, los pasos se registran de forma secuencial en `Ad
 |`PropertyThread`|`WdiPropertyThreadProc`|`PlatformSubCtx + 0xe68`|`0`|`1`|Creado tras `TaskThread`; seguido de `FUN_14047b3f8`|
 
 > **[HECHO]** `RtCreateWorkerThread` crea los hilos del adaptador y `InitializePlatformWorkItem` configura el _work item_ de PnP pasando `Adapter` como contexto.
-> 
->   
+>
+>
 
 ## 5. PnP Work Item y Versiones NDIS / WDI
 
@@ -178,8 +178,8 @@ HalSubCtx->NdisVersion = 0x60032;
 ```
 
 > **[HECHO]** Si `WdiVersion < 0x10109` (`1.1.9`), se emite un registro de advertencia (`0x1a`) sin abortar por ese motivo únicamente, y se fija `0x60032` (NDIS 6.50) en `HalSubCtx->NdisVersion`.
-> 
->   
+>
+>
 
 ## 6. Device Objects y WDF
 
@@ -197,8 +197,8 @@ Adapter->DeviceStackDepth = Adapter->NextDeviceObject->StackSize + '\x01';
 ```
 
 > **[HECHO]** `NdisMGetDeviceProperty` obtiene los punteros de dispositivo (`PDO`, `FDO`, `NextDO`) y `DeviceStackDepth` suma `1` al `StackSize` del `NextDeviceObject`.
-> 
->   
+>
+>
 
 ## 7. Condicionales de Init (Flags)
 
@@ -229,8 +229,8 @@ if (HalSubCtx->PostInitExtraFlag != '\0') {
 ```
 
 > **[HIPÓTESIS]** Flags de capacidades o configuraciones de hardware/protocolo evaluadas durante la inicialización.
-> 
->   
+>
+>
 
 ## 8. Validaciones PCI / WDI y Códigos de Error
 
@@ -252,8 +252,8 @@ if ((*(char *)(subEntry + 0x20) == '\x01') &&
 ```
 
 > **[HECHO]** La cadena `"N6PciWdiAllocateAdapter"` y `N6PciFindAdapter` confirman la ruta PCI sobre NDIS 6 / WDI. Los valores negativos en la decompilación (`-0x3ffefffa`, `-0x3fffff66`, `-0x3fffffff`) corresponden a constantes `NTSTATUS` / NDIS interpretadas con signo de 32 bits.
-> 
->   
+>
+>
 
 ## 9. Parámetros de Salida (`OutContext`)
 
@@ -268,8 +268,8 @@ Adapter->IsActive_EEA = '\x01';
 ```
 
 > **[HECHO]** `OutContext` recibe la cabecera/identificador `0x1c029e`, el puntero `Adapter` en `+0x08`, `0x140` en `+0x10` y `5` en `+0x18`, mientras `Adapter->IsActive_EEA` se marca en `1`.
-> 
->   
+>
+>
 
 ## 10. Cleanup y State Snapshot
 
@@ -292,41 +292,41 @@ if (Adapter != NULL) {
 ```
 
 > **[HECHO]** Si `Adapter != NULL` en la ruta de salida/error, se empaqueta un bloque desde `Adapter[1].Pad_A4 + 0x24` (`0x3c` bytes cubiertos) y se pasa a `RtRollbackAndCleanupAdapterResources`.
-> 
->   
+>
+>
 
 ## 11. Renombrado y Retipado Sugerido
 
 - **Parámetros:**
-    
+
     - `MiniportAdapterHandle` (`NDIS_HANDLE`)
-        
+
     - `WdiParams` (`PVOID`)
-        
+
     - `WdiAdapterContext` (`PVOID`)
-        
+
     - `WdiCharacteristics` (`PVOID`)
-        
+
     - `OutContext` (`PVOID`)
-        
+
 - **Variables locales:**
-    
+
     - `Adapter` (`PWIFI_ADAPTER`) — contexto principal del adaptador
-        
+
     - `HalSubCtx` (`PWIFI_ADAPTER_SUB_648`) — `Adapter->HalData`
-        
+
     - `PlatformSubCtx` (`PVOID`) — `*(PVOID *)(Adapter->Pad_698 + 0x40)` (subcontexto de plataforma / `+0x648`)
-        
+
     - `SavedWdiContext` (`PVOID`) — copia de `WdiAdapterContext` (`ResourceList` en `+0x08`)
-        
+
     - `WdiVersion` (`ULONG`) — versión leída desde `WdiCharacteristics + 4`
-        
+
     - `Status` (`NDIS_STATUS`) — estado unificado de retorno
-        
+
     - `ErrorCode` / `ErrorValue` (`int`) — salidas pasadas a `N6PciFindAdapter` y `FUN_1400f4848`
-        
+
     - `CleanupSnapshot` — bloque en pila (`local_e8`..`local_b0`) pasado a `RtRollbackAndCleanupAdapterResources`
-        
+
 
 ## 12. Pseudocódigo Limpio y Retipado
 
@@ -554,8 +554,8 @@ CLEANUP:
 ## 14. Estructura del Adaptador (Campos Observados en Esta Función)
 
 > **[HECHO]** Tamaño total de `WIFI_ADAPTER` / `RTW_ADAPTER_CTX`: **8,502,928 bytes (`0x81b690`)**. Los campos listados abajo reflejan los miembros y _pads_ ya tipados o referenciados en `WdiAllocateAdapter` sin forzar _offsets_ contradictorios.
-> 
->   
+>
+>
 
 C
 
@@ -595,13 +595,13 @@ typedef struct _WIFI_ADAPTER {
 ## 16. Preguntas Pendientes
 
 - **¿Qué hace exactamente cada función de inicialización llamada en `WdiAllocateAdapter`?** Prioridades: `AllocateAdapterContext`, `N6PciFindAdapter`, `RtwInitHardwarePhase4`, `RxHandleInterruptThreadProc` e `InitPlatformWorkItemsAndTimers`.
-    
+
 - **¿Qué rutina reside en `Adapter->VirtualCallTable`?** Verificar cómo se puebla ese puntero durante la inicialización[cite: 1].
-    
+
 - **¿Qué significan los flags en `Adapter->Pad_62CF00` (`+0x2af`, `+0x2b1..+0x2b2`, `+0x2b5..+0x2b7`, `[600]`) y `Adapter->Pad_8181A4` (`+0x128c`)?**[cite: 1]
-    
+
 - **¿Cómo procesa `RtRollbackAndCleanupAdapterResources` el _snapshot_ y qué recursos libera?**[cite: 1]
-    
+
 
 ## 17. Funciones Vinculadas
 

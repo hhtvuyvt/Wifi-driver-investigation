@@ -1,10 +1,9 @@
 #ifndef CLEANUP_H
 #define CLEANUP_H
 
-#include "wdf_types.h"
+#include <ntddk.h>
+#include <ndis.h>
 
-// CORREGIDO: Retorno cambió de VOID a NTSTATUS
-NTSTATUS EvtDriverCleanup_Or_Destructor(VOID);
-NTSTATUS FxStubUnbindClasses(PWDF_BIND_INFO BindInfo);
+MINIPORT_UNLOAD MiniportDriverUnload;
 
 #endif // CLEANUP_H

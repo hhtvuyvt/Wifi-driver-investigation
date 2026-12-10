@@ -83,7 +83,7 @@ flowchart TD
         G1["<b>Gate 1:</b> WdfBindClassTable<br/>(&WDF_BIND_INFO)<br/><i>valida 438 entries</i>"]
         G1 --> G1OK{"v5 >= 0?"}
         G1OK -->|"FAIL"| Cleanup
-        G1OK -->|"OK"| G2["<b>Gate 2:</b> Phase2_PostBindInit<br/>(sin args)<br/><i>usa globales</i>"]
+        G1OK -->|"OK"| G2["<b>Gate 2:</b> FxStubInitTypes<br/>(sin args)<br/><i>comprueba límites globales</i>"]
         G2 --> G2OK{"v5 >= 0?"}
         G2OK -->|"FAIL"| Cleanup
         G2OK -->|"OK"| G3["<b>Gate 3:</b> RegisterDeviceOrReportAnomaly<br/>(DriverObject, Path)<br/>⚠️ <b>NUNCA FALLA</b> — retorna 1"]
@@ -202,7 +202,7 @@ test    eax, eax
 js      short loc_14007BED4                  ; → cleanup
 
 ; ─── Gate 2 ───
-call    Phase2_PostBindInit                  ; sub_14007BF30 (sin args)
+call    FxStubInitTypes                      ; sub_14007BF30 (sin args)
 mov     ebx, eax                             ; v5 = NTSTATUS
 test    eax, eax
 js      short loc_14007BED4                  ; → cleanup
@@ -219,7 +219,7 @@ js      short loc_14007BED4                  ; → cleanup
 | Gate | Función                       | Args                         | Rol inferido                              |
 | ---- | ----------------------------- | ---------------------------- | ----------------------------------------- |
 | 1    | WdfBindClassTable             | `&WDF_BIND_INFO`             | Validar y bind tabla de 438 funciones WDF |
-| 2    | Phase2_PostBindInit           | ninguno (usa globales)       | Inicialización post-bind                  |
+| 2    | FxStubInitTypes               | ninguno (lee límites globales) | Guard de límites; el loop es inalcanzable |
 | 3    | RegisterDeviceOrReportAnomaly | `DriverObject, RegistryPath` | Registrar dispositivo                     |
 
 > **[HECHO]** Gate 2 no recibe argumentos. Lee de globales:
@@ -351,7 +351,7 @@ NTSTATUS DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 
     // ── Tres fases con rollback ───────────────────────────
     if ((status = WdfBindClassTable(&WDF_BIND_INFO)) < 0 ||
-        (status = Phase2_PostBindInit()) < 0 ||
+        (status = FxStubInitTypes()) < 0 ||
         (status = RegisterDeviceOrReportAnomaly(DriverObject, RegistryPath)) < 0)
     {
         // [HECHO] Gate 3 nunca falla (retorna 1 siempre)
@@ -465,7 +465,7 @@ probable es **teardown/cleanup**, no auto-destructo.
 | [[RtlCopyUnicodeString]]           | IAT → ntoskrnl   | Copia RegistryPath al buffer global | (externa, framework)               |
 | [[WdfVersionBind]]                 | IAT → WDFLDR.SYS | Vincula el framework KMDF           | (externa, framework)               |
 | [[WdfBindClassTable]]              | `sub_14007BFA0`  | Gate 1 de inicialización            | [[WdfBindClassTable]]              |
-| [[Phase2_PostBindInit]]            | `sub_14007BF30`  | Gate 2 de inicialización            | [[Phase2_PostBindInit]]            |
+| [[FxStubInitTypes]]                | `sub_14007BF30`  | Gate 2: guard de límites             | [[FxStubInitTypes]]                |
 | [[EvtDriverCleanup_Or_Destructor]] | `sub_14007BD70`  | Llamada en ruta de error (cleanup)  | [[EvtDriverCleanup_Or_Destructor]] |
 
 ---

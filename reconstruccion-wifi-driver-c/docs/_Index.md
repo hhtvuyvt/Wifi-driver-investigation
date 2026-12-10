@@ -13,7 +13,7 @@ Proyecto de reconstrucción de un driver WiFi Realtek
 |---------|---------|--------|-----|
 | `driver_entry.c` | [[DriverEntry]] | ✅ Completo | [[DriverEntry]] |
 | `wdf_bind_class_table.c` | [[WdfBindClassTable]] | ✅ Completo | [[WdfBindClassTable]] |
-| `phase2_post_bind_init.c` | [[Phase2_PostBindInit]] | ✅ Completo | [[Phase2_PostBindInit]] |
+| `phase2_post_bind_init.c` | [[FxStubInitTypes]] | ✅ Completo | [[FxStubInitTypes]] |
 | `register_device.c` | [[RegisterDeviceOrReportAnomaly]] | ⬜ Pendiente | — |
 | `cleanup.c` | [[EvtDriverCleanup]] | ⬜ Pendiente | — |
 | `hooks.c` | [[Custom_DriverUnload]] | ⬜ Pendiente | — |
@@ -25,9 +25,9 @@ Definidos en `src/include/wdf_types.h`:
 
 - `WDF_BIND_INFO` (0x30) — [[WdfBindClassTable]]
 - `WDF_CLASS_BIND_ENTRY` (0x50) — [[WdfBindClassTable]]
-- `PHASE2_ENTRY` (0x28) — [[Phase2_PostBindInit]]
+- `WDF_OBJECT_CONTEXT_TYPE_INFO` (0x28; usado por el bloque inalcanzable) — [[FxStubInitTypes]]
 - `WDF_DRIVER_GLOBALS` — [[DriverEntry]]
 
 ## Flujo de ejecución
 
-[[DriverEntry]] → [[WdfBindClassTable]] → [[Phase2_PostBindInit]] → ...
+[[DriverEntry]] → [[WdfBindClassTable]] → [[FxStubInitTypes]] → ...

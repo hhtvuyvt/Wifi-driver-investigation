@@ -1,133 +1,162 @@
 // ================================================================
-// driver.h — Header maestro del driver reconstruido
+// driver.h — Header maestro del driver reconstruido (NDIS 6.50 / WDI 1.1.9)
 // ================================================================
 
 #ifndef DRIVER_H
 #define DRIVER_H
 
+#pragma warning(disable: 4201)
+
+// 1. Macros obligatorias del preprocesador para NDIS 6.x Miniport + WDM
+#ifndef NDIS_MINIPORT_DRIVER
+#define NDIS_MINIPORT_DRIVER 1
+#endif
+
+#ifndef NDIS_WDM
+#define NDIS_WDM 1
+#endif
+
+#ifndef NDIS_SUPPORT_NDIS6
+#define NDIS_SUPPORT_NDIS6 1
+#endif
+
+#ifndef NDIS650
+#define NDIS650 1
+#endif
+
+#ifndef NDIS650_MINIPORT
+#define NDIS650_MINIPORT 1
+#endif
+
+#ifndef NDIS_SUPPORT_NDIS650
+#define NDIS_SUPPORT_NDIS650 1
+#endif
+
+#ifndef NDIS_SUPPORT_NDIS680
+#define NDIS_SUPPORT_NDIS680 1
+#endif
+
+// 2. Cabeceras del WDK en orden estricto de dependencias
 #include <ntddk.h>
 #include <ndis.h>
+#include <dot11wdi.h>
+#include <wdf.h>
+#include <wdfminiport.h>
 #include <ntstrsafe.h>
 
-// Inclusión de cabeceras del proyecto
-#include "wdf_types.h"
+// 3. Cabeceras propias del proyecto
+#include "rtw_types.h"
 #include "registration.h"
-#include "hooks.h"
 #include "cleanup.h"
 #include "work_queues.h"
 #include "wdi_adapter.h"
 #include "threading.h"
 
 // ================================================================
-// Declaraciones de variables globales (definidas en globals.c)
+// Macros compartidas
+// ================================================================
+#ifndef SET_ADAPTER_STATE
+#define SET_ADAPTER_STATE(adapter, state) \
+    do { \
+        if ((adapter) != NULL && (adapter)->StateMachine.Count < 32) { \
+            (adapter)->StateMachine.States[(adapter)->StateMachine.Count++] = (state); \
+        } \
+    } while (0)
+#endif
+
+// ================================================================
+// Estructuras de límites de tablas internas (Phase 2)
+// ================================================================
+typedef struct _PHASE2_TABLE_BOUNDARIES {
+    UCHAR Start[0x10];
+    UCHAR End;
+} PHASE2_TABLE_BOUNDARIES;
+
+C_ASSERT(FIELD_OFFSET(PHASE2_TABLE_BOUNDARIES, End) == 0x10);
+extern PHASE2_TABLE_BOUNDARIES g_Phase2TableBoundaries;
+
+// ================================================================
+// Declaraciones de variables globales de Realtek (globals.c)
 // ================================================================
 
-// ── DriverEntry & WDF ──
-extern UNICODE_STRING        DestinationString;
-extern WCHAR                 RegistryPathBuffer[REGISTRY_PATH_BUF_SIZE];
-extern PVOID                 pWdfGlobals;
-extern PVOID                 g_DriverObject_Backup;
-extern PDRIVER_UNLOAD        g_Original_DriverUnload;
-extern PVOID                 g_Internal_Wifi_Callback;
-extern PVOID                 g_Internal_Wifi_Callback_Backup;
-extern WDF_BIND_INFO         g_WdfBindInfo;
-
-extern UCHAR                 ClassBindTable_Header[16];
-extern UCHAR                 ClassBindTable_Entries[WDF_CLASS_ENTRY_SIZE];
-extern PVOID                 g_CurrentClassEntry;
-
-extern WDF_OBJECT_CONTEXT_TYPE_INFO Phase2_Table_Start[1];
-extern WDF_OBJECT_CONTEXT_TYPE_INFO Phase2_Table_End[1];
-
-// ── Realtek Driver Main ──
-extern PVOID                 g_DriverRegistryContext;
-extern PVOID                 g_DeviceContext;
+// ── Contexto Global y Estado ETW ──
+extern PVOID                      g_DriverRegistryContext;
+extern RTW_DEVICE_CONTEXT         g_DeviceContext;
 extern RTL_ETW_REGISTRATION_STATE g_EtwRegState;
-extern ULONG                 g_OperationMode;
+extern ULONG                      g_OperationMode;
+extern WCHAR                      RegistryPathBuffer2[260];
+extern RTW_GLOBAL_DRIVER_CONTEXT  g_GlobalDriverState;
 
-// ── Telemetría / TraceLogging ──
-extern RTL_TRACE_PROVIDER    g_TraceProvider;
+// ── Telemetría / TraceLogging / ETW ──
+extern RTL_TRACE_PROVIDER         g_TraceProvider;
+extern REGHANDLE                  g_EtwSystemRegHandle;
+extern REGHANDLE                  g_EtwRegHandle;
+extern GUID                       g_EtwProviderGuid;
+extern PVOID                      g_EtwCallbackContext;
+extern PVOID                      g_LogContext;
+extern PVOID                      g_LogContextPhase;
+extern PVOID                      dword_140594EB9;
+extern PVOID                      dword_140594F03;
+extern PVOID                      dword_140594F38;
+extern const GUID                 WPP_Queue_TraceGuid;
+extern const GUID                 WPP_Thread_TraceGuid;
+extern PVOID                      g_LogDispatchFn;
+extern PVOID                      g_GlobalDebugContext;
 
-// ── Listas Globales ──
-extern KSPIN_LOCK            g_DeviceListLock;
-extern LIST_ENTRY            g_DeviceList;
-extern LIST_ENTRY            g_CallbackList;
-extern LIST_ENTRY            g_AdapterList;
-extern LIST_ENTRY* g_DeviceListHead;
-extern LIST_ENTRY* g_CallbackListHead;
+// ── Listas Globales y Sincronización ──
+extern KSPIN_LOCK                 g_DeviceListLock;
+extern LIST_ENTRY                 g_DeviceList;
+extern LIST_ENTRY                 g_CallbackList;
+extern LIST_ENTRY                 g_AdapterList;
+extern LIST_ENTRY                 g_DeviceListHead;
+extern LIST_ENTRY                 g_CallbackListHead;
+extern LIST_ENTRY                 g_MiniportAdapterListHead;
 extern LIST_ENTRY* g_AdapterListHead;
-extern WCHAR                 RegistryPathBuffer2[260];
 
-// ── ETW / Logging ──
-extern REGHANDLE             g_EtwSystemRegHandle;
-extern REGHANDLE             g_EtwRegHandle;
-extern GUID                  g_EtwProviderGuid;
-extern PVOID                 g_EtwCallbackContext;
-extern PVOID                 g_LogContext;
-extern PVOID                 g_LogContextPhase;
-extern PVOID                 dword_140594EB9;
-extern PVOID                 dword_140594F03;
-extern PVOID                 dword_140594F38;
-extern PVOID                 dword_140594AF8;
-
-// ── NDIS ──
-extern PVOID                 NdisMiniportDriverHandle;
-extern PVOID                 NdisObjectHandle;
-extern PVOID                 g_DriverObject2;
-
-// ── WDF FuncTable ──
-extern PVOID                 g_WdfDriverCreateFn;
-extern PVOID                 g_WdfDeviceCreateFn;
-extern PVOID                 g_DeviceRegisterFn;
-
-// ── Logging dispatcher ──
-extern PVOID                 g_LogDispatchFn;
-
-// ── Debug ──
-extern PVOID                 g_GlobalDebugContext;
+// ── NDIS / WDI ──
+extern NDIS_HANDLE                NdisMiniportDriverHandle;
+extern NDIS_HANDLE                NdisObjectHandle;
+extern PVOID                      g_DriverObject2;
+extern PVOID                      g_DeviceRegisterFn;
 
 // ── Work Queues ──
-extern NAMED_QUEUE           g_NicQueue;
-extern NAMED_QUEUE           g_MemoryQueue;
-extern NAMED_QUEUE           g_WifiIdleQueue;
-extern NAMED_QUEUE           g_WifiSystemQueue;
-extern NAMED_QUEUE           g_TimerIdleQueue;
-extern NAMED_QUEUE           g_TimerSystemQueue;
-extern NAMED_QUEUE           g_GlobalThreadQueue;
-extern NAMED_QUEUE           g_TraceQueue;
+extern NAMED_QUEUE                g_NicQueue;
+extern NAMED_QUEUE                g_MemoryQueue;
+extern NAMED_QUEUE                g_WifiIdleQueue;
+extern NAMED_QUEUE                g_WifiSystemQueue;
+extern NAMED_QUEUE                g_TimerIdleQueue;
+extern NAMED_QUEUE                g_TimerSystemQueue;
+extern NAMED_QUEUE                g_GlobalThreadQueue;
+extern NAMED_QUEUE                g_TraceQueue;
 
-extern KSPIN_LOCK            g_MemoryQueueLock;
-extern KSPIN_LOCK            g_WifiStateLock;
-extern KSPIN_LOCK            g_TimerStateLock;
+extern KSPIN_LOCK                 g_MemoryQueueLock;
+extern KSPIN_LOCK                 g_WifiStateLock;
+extern KSPIN_LOCK                 g_TimerStateLock;
 
-extern UCHAR                 g_WifiActiveFlag;
-extern UCHAR                 g_TimerActiveFlag;
-extern KIRQL                 g_WifiSavedIrql;
-extern KIRQL                 g_TimerSavedIrql;
-extern ULONG                 g_TimerActiveCount;
+extern UCHAR                      g_WifiActiveFlag;
+extern UCHAR                      g_TimerActiveFlag;
+extern KIRQL                      g_WifiSavedIrql;
+extern KIRQL                      g_TimerSavedIrql;
+extern ULONG                      g_TimerActiveCount;
 
 // ── WDI Adapter ──
-extern ULONG                 g_AdapterCount;
-extern PVOID                 g_AdapterHandle;
-extern ULONG                 g_PciErrorFlags;
+extern ULONG                      g_AdapterCount;
+extern PVOID                      g_AdapterHandle;
+extern ULONG                      g_PciErrorFlags;
 
 // ── Sub-component names ──
-extern UCHAR                 g_SubCompName_DeviceExt[16];
-extern UCHAR                 g_SubCompName_WcbQueue[16];
-extern UCHAR                 g_SubCompName_DevQueue[16];
-extern UCHAR                 g_SubCompName_Dpc[16];
-extern UCHAR                 g_SubCompName_Reserved[16];
-extern UCHAR                 g_SubCompName_Terminator[16];
+extern UCHAR                      g_SubCompName_DeviceExt[16];
+extern UCHAR                      g_SubCompName_WcbQueue[16];
+extern UCHAR                      g_SubCompName_DevQueue[16];
+extern UCHAR                      g_SubCompName_Dpc[16];
+extern UCHAR                      g_SubCompName_Reserved[16];
+extern UCHAR                      g_SubCompName_Terminator[16];
 
 // ================================================================
-// Declaraciones de funciones de Logging y Driver Main
+// Prototipos de funciones de Logging
 // ================================================================
-
-// Prototipos de funciones (definidas en logging.c y stubs.c)
-PVOID GetLogContextPtr(VOID);
+PVOID   GetLogContextPtr(VOID);
 BOOLEAN ShouldLog(UCHAR MinLevel);
-NTSTATUS RealtekDriverMain(PDRIVER_OBJECT DriverObject, PCUNICODE_STRING RegistryPath);
-
 BOOLEAN ShouldLogVerbose(VOID);
 
 #endif // DRIVER_H

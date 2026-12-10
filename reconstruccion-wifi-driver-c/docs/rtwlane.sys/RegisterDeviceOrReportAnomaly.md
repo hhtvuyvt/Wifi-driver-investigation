@@ -43,24 +43,24 @@ __int64 __fastcall RegisterDeviceOrReportAnomaly(
 
 Usa el código con precaución.
 
-┌─────────────────────────────┐  
-RSP0 │ dirección de retorno │  
-├─────────────────────────────┤  
-+020h │ shadowVar1 [2] (ULONG) │ ← shadow space (usado por LogRich)  
-+028h │ shadowVar2 (PEVENT_DATA...) │ ← shadow space (usado por LogRich)  
-├─────────────────────────────┤  
-+040h │ etwData_DriverObject (8B) │ ← dato ETW: DriverObject  
-+048h │ DestinationString (16B) │ ← UNICODE_STRING local  
-+058h │ wdfConfig [2] (16B) │ ← WDF_DRIVER_CONFIG (Size=0x20)  
-+068h │ wdfConfigHigh (16B) │ ← parte alta del config (Flags=2)  
-+080h │ ndisInitParams (0x98B) │ ← NDIS_MINIPORT_DRIVER_CHARACTERISTICS  
-+120h │ etwDataDesc (16B) │ ← EVENT_DATA_DESCRIPTOR  
-+140h │ etwDesc0_ptr (8B) │ ← descriptor 0: puntero  
-+148h │ etwDesc0_size (8B) │ ← descriptor 0: tamaño  
-+150h │ etwDesc1_ptr (8B) │ ← descriptor 1: puntero  
-+158h │ etwDesc1_type (8B) │ ← descriptor 1: tipo  
-+160h │ regPathBuffer (8B) │ ← puntero a RegistryPath->Buffer  
-+168h │ etwDesc1_data [2] (8B) │ ← descriptor 1: datos  
+┌─────────────────────────────┐
+RSP0 │ dirección de retorno │
+├─────────────────────────────┤
++020h │ shadowVar1 [2] (ULONG) │ ← shadow space (usado por LogRich)
++028h │ shadowVar2 (PEVENT_DATA...) │ ← shadow space (usado por LogRich)
+├─────────────────────────────┤
++040h │ etwData_DriverObject (8B) │ ← dato ETW: DriverObject
++048h │ DestinationString (16B) │ ← UNICODE_STRING local
++058h │ wdfConfig [2] (16B) │ ← WDF_DRIVER_CONFIG (Size=0x20)
++068h │ wdfConfigHigh (16B) │ ← parte alta del config (Flags=2)
++080h │ ndisInitParams (0x98B) │ ← NDIS_MINIPORT_DRIVER_CHARACTERISTICS
++120h │ etwDataDesc (16B) │ ← EVENT_DATA_DESCRIPTOR
++140h │ etwDesc0_ptr (8B) │ ← descriptor 0: puntero
++148h │ etwDesc0_size (8B) │ ← descriptor 0: tamaño
++150h │ etwDesc1_ptr (8B) │ ← descriptor 1: puntero
++158h │ etwDesc1_type (8B) │ ← descriptor 1: tipo
++160h │ regPathBuffer (8B) │ ← puntero a RegistryPath->Buffer
++168h │ etwDesc1_data [2] (8B) │ ← descriptor 1: datos
 └─────────────────────────────┘
 
 Frame total: ~0x188 bytes (según layout real de IDA / Ghidra)
@@ -276,10 +276,10 @@ ndisMajor = HIWORD(ndisVersion);
 ndisInitParams.Header.Type     = 0x8A;   // NDIS_OBJECT_TYPE_MINIPORT_DRIVER_CHARACTERISTICS
 ndisInitParams.Header.Revision = 0x02;   // NDIS_MINIPORT_DRIVER_CHARACTERISTICS_REVISION_2
 
-ndisInitParams.Header.Size = 0x0098; // 152 bytes  
-ndisInitParams.MajorNdisVersion = ndisMajor;  
-ndisInitParams.MinorNdisVersion = ndisMinor;  
-ndisInitParams.MaxNumberOfInterfaces = 1;  
+ndisInitParams.Header.Size = 0x0098; // 152 bytes
+ndisInitParams.MajorNdisVersion = ndisMajor;
+ndisInitParams.MinorNdisVersion = ndisMinor;
+ndisInitParams.MaxNumberOfInterfaces = 1;
 ```
 
 > **[HECHO]** `0x60032` = NDIS 6.50 (`6*0x10000 + 0x32`, introducido en Windows 10). El driver exige NDIS 6.50 o superior para soportar la interfaz WDI.
@@ -290,36 +290,36 @@ ndisInitParams.MaxNumberOfInterfaces = 1;
 
 `c _mm_lfence(); // memory barrier status = NdisRegisteRtwRegisterMiniportWrapperrMiniport( DriverObject, RegistryPath, &ndisInitParams);`
 
-> **[HECHO]** `_mm_lfence()` antes de la llamada: barrera de memoria que asegura que los parámetros NDIS estén escritos antes del registro. Dentro de `RtwRegisterMiniportWrapper`, Realtek rellena los _handlers_ NDIS y la tabla `NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS` (v1.1.9) antes de invocar `NdisMRegisterWdiMiniportDriver`.
+> **[HECHO]** `_mm_lfence()` antes de la llamada: barrera de memoria que asegura que los parámetros NDIS estén escritos antes del registro. Dentro de `RtwRegisterMiniportWrapper`, Realtek rellena los _handlers_ NDIS y la tabla `NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS` (v1.1.9) antes de invocar `RtwRegisterMiniportWrapper`.
 
 4.8 Éxito: init adapter + callbacks
 
-```c  
+```c
 InitializeListHead(&g_AdapterList);
 
-if (IsListEmpty(...) && TipoBus >= 5 && Flags & 2)  
+if (IsListEmpty(...) && TipoBus >= 5 && Flags & 2)
 LogEventNoName(ContextPtr, 20, &g_LogContext, 0);
 
-NdisSetupCallbacks(DriverObject, NdisMiniportDriverHandle);  
+NdisSetupCallbacks(DriverObject, NdisMiniportDriverHandle);
 ```
 
 > **[HECHO]** El check de logging usa `TipoBus >= 5` aquí (vs `>= 4` en otros). Diferente nivel de verbosidad para éxito vs inicio.
 
 4.9 Cleanup de error (LABEL_35 → LABEL_36)
 
-```c  
-LABEL_35:  
+```c
+LABEL_35:
 status = STATUS_UNSUCCESSFUL; // 0xC0000001
 
-LABEL_36:  
-if (IsListEmpty(...) && TipoBus >= 2 && Flags & 2)  
+LABEL_36:
+if (IsListEmpty(...) && TipoBus >= 2 && Flags & 2)
 LogEventNoName(ContextPtr, 19, &g_LogContext, status);
 
-savedRegHandle = g_EtwSystemRegHandle;  
-g_EtwSystemRegHandle = 0;  
-g_InitState = 0;  
-EtwUnregister(savedRegHandle);  
-CleanupCallbackState();  
+savedRegHandle = g_EtwSystemRegHandle;
+g_EtwSystemRegHandle = 0;
+g_InitState = 0;
+EtwUnregister(savedRegHandle);
+CleanupCallbackState();
 ```
 
 > **[HECHO]** El error `STATUS_UNSUCCESSFUL` (`0xC0000001`) se asigna en `LABEL_35`. Luego `LABEL_36` hace el cleanup ETW + contexto.
@@ -334,95 +334,95 @@ CleanupCallbackState();
 
 5. Pseudocódigo Consolidado
 
-```c  
-__int64 RegisterDeviceOrReportAnomaly(  
-DRIVER_OBJECT *DriverObject,  
-PCUNICODE_STRING RegistryPath)  
-{  
-// ── Fase 0: Init temprana ─────────────────────────────  
-InitDeviceContext(&g_DeviceContext);  
-LogEventInit();  
-g_DeviceContext.CurrentIrp = NULL;  
-RegisterDevicesOrWmi(DriverObject, RegistryPath);  
+```c
+__int64 RegisterDeviceOrReportAnomaly(
+DRIVER_OBJECT *DriverObject,
+PCUNICODE_STRING RegistryPath)
+{
+// ── Fase 0: Init temprana ─────────────────────────────
+InitDeviceContext(&g_DeviceContext);
+LogEventInit();
+g_DeviceContext.CurrentIrp = NULL;
+RegisterDevicesOrWmi(DriverObject, RegistryPath);
 InitCallbackState(&g_InitState, 0, 0);
 
-// ── ETW anomaly check ─────────────────────────────────  
-if ((unsigned int)g_InitState > 4) {  
-ETW_REPORT_ANOMALY(DriverObject, RegistryPath);  
+// ── ETW anomaly check ─────────────────────────────────
+if ((unsigned int)g_InitState > 4) {
+ETW_REPORT_ANOMALY(DriverObject, RegistryPath);
 }
 
-// ── Registrar ETW Provider ───────────────────────────  
-EtwRegisterIfNotRegistered(  
-&g_EtwProviderGuid, EtwEnableCallback,  
+// ── Registrar ETW Provider ───────────────────────────
+EtwRegisterIfNotRegistered(
+&g_EtwProviderGuid, EtwEnableCallback,
 &g_EtwCallbackContext, &g_EtwRegHandle);
 
-// ── Módulos y listas ─────────────────────────────────  
-LOG_CHECK(10, TipoBus >= 4);  
-InitModuleA();  
-InitModuleB();  
-KeInitializeSpinLock(&g_DeviceListLock);  
-g_DriverObject = DriverObject;  
-InitializeListHead(&g_DeviceList);  
-InitializeListHead(&g_CallbackList);  
-CopyRegistryPath(&DestinationString, RegistryPath);  
+// ── Módulos y listas ─────────────────────────────────
+LOG_CHECK(10, TipoBus >= 4);
+InitModuleA();
+InitModuleB();
+KeInitializeSpinLock(&g_DeviceListLock);
+g_DriverObject = DriverObject;
+InitializeListHead(&g_DeviceList);
+InitializeListHead(&g_CallbackList);
+CopyRegistryPath(&DestinationString, RegistryPath);
 InitModuleC();
 
-// ── WdfDriverCreate (Non-PnP) ────────────────────────  
-WDF_DRIVER_CONFIG config = { .Size = 0x20, .Flags = WdfDriverInitNonPnpDriver };  
-NTSTATUS wdfStatus = g_WdfDriverCreateFn(  
-pWdfGlobals, DriverObject,  
-RegistryPath, NULL, &config, NULL);  
-if (wdfStatus < 0) {  
-LOG_RICH(11, wdfStatus, 32, config.Size);  
-goto ERROR_UNSUCCESSFUL;  
-}  
+// ── WdfDriverCreate (Non-PnP) ────────────────────────
+WDF_DRIVER_CONFIG config = { .Size = 0x20, .Flags = WdfDriverInitNonPnpDriver };
+NTSTATUS wdfStatus = g_WdfDriverCreateFn(
+pWdfGlobals, DriverObject,
+RegistryPath, NULL, &config, NULL);
+if (wdfStatus < 0) {
+LOG_RICH(11, wdfStatus, 32, config.Size);
+goto ERROR_UNSUCCESSFUL;
+}
 LOG_CHECK(12, TipoBus >= 4);
 
-// ── NDIS Version check ───────────────────────────────  
-memset(&ndisInitParams, 0, 0x98);  
-UINT ndisVersion = NdisGetVersion();  
-if (ndisVersion < 0x60032) {  
-LOG_CHECK(17, TipoBus >= 2);  
-goto ERROR_UNSUCCESSFUL;  
-}  
+// ── NDIS Version check ───────────────────────────────
+memset(&ndisInitParams, 0, 0x98);
+UINT ndisVersion = NdisGetVersion();
+if (ndisVersion < 0x60032) {
+LOG_CHECK(17, TipoBus >= 2);
+goto ERROR_UNSUCCESSFUL;
+}
 LOG_RICH(16, ndisVersion, HIWORD(ndisVersion), LOWORD(ndisVersion));
 
-// ── NDIS / WDI Register ──────────────────────────────  
-ndisInitParams.Header.Type = 0x8A;  
-ndisInitParams.Header.Revision = 0x02;  
-ndisInitParams.Header.Size = 0x0098;  
-ndisInitParams.MajorNdisVersion = HIWORD(ndisVersion);  
-ndisInitParams.MinorNdisVersion = (UCHAR)ndisVersion;  
+// ── NDIS / WDI Register ──────────────────────────────
+ndisInitParams.Header.Type = 0x8A;
+ndisInitParams.Header.Revision = 0x02;
+ndisInitParams.Header.Size = 0x0098;
+ndisInitParams.MajorNdisVersion = HIWORD(ndisVersion);
+ndisInitParams.MinorNdisVersion = (UCHAR)ndisVersion;
 ndisInitParams.MaxNumberOfInterfaces = 1;
 
-_mm_lfence();  
-NTSTATUS status = RtwRegisterMiniportWrapper(  
-DriverObject, RegistryPath, &ndisInitParams);  
-if (status != 0) {  
-LOG_ERROR(18, status);  
-goto ERROR_CLEANUP;  
+_mm_lfence();
+NTSTATUS status = RtwRegisterMiniportWrapper(
+DriverObject, RegistryPath, &ndisInitParams);
+if (status != 0) {
+LOG_ERROR(18, status);
+goto ERROR_CLEANUP;
 }
 
-// ── Éxito ────────────────────────────────────────────  
-InitializeListHead(&g_AdapterList);  
-LOG_ERROR(20, 0);  
-NdisSetupCallbacks(DriverObject, NdisMiniportDriverHandle);  
+// ── Éxito ────────────────────────────────────────────
+InitializeListHead(&g_AdapterList);
+LOG_ERROR(20, 0);
+NdisSetupCallbacks(DriverObject, NdisMiniportDriverHandle);
 goto EXIT;
 
-ERROR_UNSUCCESSFUL:  
+ERROR_UNSUCCESSFUL:
 status = STATUS_UNSUCCESSFUL; // 0xC0000001
 
-ERROR_CLEANUP:  
-LOG_ERROR(19, status);  
-g_EtwSystemRegHandle = 0;  
-g_InitState = 0;  
-EtwUnregister(savedHandle);  
+ERROR_CLEANUP:
+LOG_ERROR(19, status);
+g_EtwSystemRegHandle = 0;
+g_InitState = 0;
+EtwUnregister(savedHandle);
 CleanupCallbackState();
 
-EXIT:  
-InitGlobalDebugContext();  
-return 1; // SIEMPRE  
-}  
+EXIT:
+InitGlobalDebugContext();
+return 1; // SIEMPRE
+}
 ```
 
 ---
@@ -610,7 +610,7 @@ DriverEntry
        ├─ WdfDriverCreate() [indirect via FuncTable[0x16C], Non-PnP]
        ├─ NdisGetVersion()
        ├─ RtwRegisterMiniportWrapper()
-       │    └─ NdisMRegisterWdiMiniportDriver() [WDI 1.1.9]
+       │    └─ RtwRegisterMiniportWrapper() [WDI 1.1.9]
        │         └─ N6PciWdiAllocateAdapter() [Callback WDI inicial]
        ├─ NdisSetupCallbacks()
        └─ InitGlobalDebugContext()

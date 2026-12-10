@@ -27,7 +27,7 @@ a nivel de asm).
 | Función                            | Rol                                 | Relación                            |
 | ---------------------------------- | ----------------------------------- | ----------------------------------- |
 | [[DriverEntry]]                    | Llama a esta función como Gate 1    | `WdfBindClassTable(&WDF_BIND_INFO)` |
-| [[Phase2_PostBindInit]]            | Gate 2 — mismo patrón anti-patching | Siguiente gate                      |
+| [[FxStubInitTypes]]                | Gate 2 — guard de límites           | Siguiente gate                      |
 | [[PreUnbind_Cleanup]]              | Inverso exacto (unbind)             | Simétrico con esta función          |
 | [[EvtDriverCleanup_Or_Destructor]] | Llama a PreUnbind_Cleanup           | Inverso del flujo completo          |
 
@@ -304,7 +304,7 @@ typedef struct _WDF_CLASS_BIND_ENTRY {
 | 5 | CustomFn recibe original como arg1 | **Diseño** | Wrapper puede decidir cuándo llamar al original |
 | 6 | `xor eax, eax` inicial | **Compiler** | Resultado default = STATUS_SUCCESS |
 | 7 | Cortocircuito `js` en error | **Compiler** | Pattern `if ((v5 = f()) < 0)` |
-| 8 | Anti-patching idéntico en 3 funcs | **Defensivo** | `WdfBindClassTable`, `PreUnbind_Cleanup`, `Phase2_PostBindInit` |
+| 8 | Guards de límites | **Defensivo** | `WdfBindClassTable`, `PreUnbind_Cleanup`, `FxStubInitTypes` |
 
 ---
 
@@ -313,7 +313,7 @@ typedef struct _WDF_CLASS_BIND_ENTRY {
 | Función                 | Check         | Error            | Ubicación en DriverEntry |
 | ----------------------- | ------------- | ---------------- | ------------------------ |
 | **`WdfBindClassTable`** | `start > end` | `0xC000007B`     | Gate 1                   |
-| `Phase2_PostBindInit`   | `start > end` | `0xC000007B`     | Gate 2                   |
+| `FxStubInitTypes`       | `start > end` | `0xC000007B`     | Gate 2                   |
 | `PreUnbind_Cleanup`     | `start > end` | No retorna error | Cleanup                  |
 
 ---
@@ -348,7 +348,7 @@ binders** (sub-componentes WDF), que en esta compilación está vacía.
 | ---------------------------------- | ------------------ | ------------------------------ | ---------------------------------- |
 | [[DriverEntry]]                    | `0x14007BD80`      | Llama como Gate 1              | [[DriverEntry]]                    |
 | [[PreUnbind_Cleanup]]              | `0x14007C040`      | Inverso (unbind)               | [[PreUnbind_Cleanup]]              |
-| [[Phase2_PostBindInit]]            | `0x14007BF30`      | Siguiente gate                 | [[Phase2_PostBindInit]]            |
+| [[FxStubInitTypes]]                | `0x14007BF30`      | Siguiente gate                 | [[FxStubInitTypes]]                |
 | `WdfVersionBindClass`              | FuncTable indirect | Bind por entry (código muerto) | (externa, framework)               |
 | [[EvtDriverCleanup_Or_Destructor]] | `0x14007BD70`      | Usa PreUnbind_Cleanup          | [[EvtDriverCleanup_Or_Destructor]] |
 

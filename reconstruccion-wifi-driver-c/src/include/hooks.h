@@ -1,8 +1,6 @@
 #ifndef HOOKS_H
 #define HOOKS_H
 
-#include "wdf_types.h"
-
 // FxStubDriverUnload (anteriormente Custom_Realtek_DriverUnload)
 // Intercepta el DriverUnload del sistema para ejecutar nuestra limpieza segura
 VOID FxStubDriverUnload(_In_ PDRIVER_OBJECT DriverObject);

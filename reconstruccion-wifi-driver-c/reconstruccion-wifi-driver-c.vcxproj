@@ -169,12 +169,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<!-- Headers (Duplicado de WdfBind.h eliminado) -->
+		<!-- Headers activos del proyecto -->
 		<ClInclude Include="src\include\driver.h" />
-		<ClInclude Include="src\include\wdf_types.h" />
-		<ClInclude Include="src\include\WdfBind.h" />
+		<ClInclude Include="src\include\rtw_types.h" />
 		<ClInclude Include="src\include\registration.h" />
-		<ClInclude Include="src\include\hooks.h" />
 		<ClInclude Include="src\include\cleanup.h" />
 		<ClInclude Include="src\include\work_queues.h" />
 		<ClInclude Include="src\include\wdi_adapter.h" />
@@ -187,14 +185,13 @@
 		<ClCompile Include="src\globals.c" />
 		<ClCompile Include="src\logging.c" />
 		<ClCompile Include="src\stubs.c" />
-		<ClCompile Include="src\wdf_bind_class_table.c" />
 		<ClCompile Include="src\phase2_post_bind_init.c" />
 		<ClCompile Include="src\init_callback_state.c" />
 		<ClCompile Include="src\registration.c" />
-		<ClCompile Include="src\hooks.c" />
 		<ClCompile Include="src\cleanup.c" />
 		<ClCompile Include="src\work_queues.c" />
 		<ClCompile Include="src\wdi_adapter.c" />
+		<ClCompile Include="src\wdi_open_worker.c" />
 		<ClCompile Include="src\threading.c" />
 		<ClCompile Include="src\wait_firmware.c" />
 	</ItemGroup>

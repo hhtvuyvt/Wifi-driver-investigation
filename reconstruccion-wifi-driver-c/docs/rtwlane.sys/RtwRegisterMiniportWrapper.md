@@ -16,9 +16,9 @@ confidence: high
 ---
 # RtwRegisterMiniportWrapper
 
-Función wrapper propietaria de Realtek que registra el driver con el subsistema de red de Windows utilizando el modelo **WDI (WiFi Driver Interface)**. 
+Función wrapper propietaria de Realtek que registra el driver con el subsistema de red de Windows utilizando el modelo **WDI (WiFi Driver Interface)**.
 
-> **[HECHO CRÍTICO]** Esta función revela que `rtwlane.sys` **no es un miniport NDIS genérico**. Es un miniport WDI específico para WiFi (introducido en Windows 10). La API real que se invoca es `NdisMRegisterWdiMiniportDriver`, no `NdisMRegisterMiniport`.
+> **[HECHO CRÍTICO]** Esta función revela que `rtwlane.sys` **no es un miniport NDIS genérico**. Es un miniport WDI específico para WiFi (introducido en Windows 10). La API real que se invoca es `RtwRegisterMiniportWrapper`, no `NdisMRegisterMiniport`.
 
 ---
 
@@ -32,7 +32,7 @@ NDIS_STATUS __fastcall RtwRegisterMiniportWrapper(
 );
 ```
 
-**Retorna:** `NDIS_STATUS` (Resultado de `NdisMRegisterWdiMiniportDriver`).
+**Retorna:** `NDIS_STATUS` (Resultado de `RtwRegisterMiniportWrapper`).
 **Llamada desde:** [[RegisterDeviceOrReportAnomaly]] (Gate 3 de la inicialización).
 
 ---
@@ -47,7 +47,7 @@ flowchart TD
 
     NdisFill --> WdiFill["<b>2. Llenar WDI handlers</b><br/>9 handlers WiFi + 2 NULL<br/>(Allocate/Free/Open/Close Adapter,<br/>TalTxRx, HangDiagnose, Start/Stop)<br/><br/>WDI Version = 0x10109 (1.1.9)"]
 
-    WdiFill --> Register["<b>3. NdisMRegisterWdiMiniportDriver</b><br/>(DriverObject, RegistryPath,<br/>&g_DriverObject, NdisChars,<br/>&WdiChars, &NdisMiniportDriverHandle)"]
+    WdiFill --> Register["<b>3. RtwRegisterMiniportWrapper</b><br/>(DriverObject, RegistryPath,<br/>&g_DriverObject, NdisChars,<br/>&WdiChars, &NdisMiniportDriverHandle)"]
 
     Register --> End(["return result"])
 
@@ -109,7 +109,7 @@ WdiChars.LeIdleNotificationHandler    = NULL;                     // +0x58
 
 ### 3.3 Registro Final con NDIS
 ```c
-return NdisMRegisterWdiMiniportDriver(
+return RtwRegisterMiniportWrapper(
     DriverObject,
     RegistryPath,
     &g_DriverObject,                 // NdisDriverContext
@@ -129,7 +129,7 @@ NDIS_STATUS RtwRegisterMiniportWrapper(
     PNDIS_MINIPORT_DRIVER_CHARACTERISTICS NdisChars)
 {
     NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS WdiChars = {0};
-    
+
     // 1. Configurar Header WDI
     WdiChars.Header.Type     = 0xC0;
     WdiChars.Header.Revision = 0x01;
@@ -161,7 +161,7 @@ NDIS_STATUS RtwRegisterMiniportWrapper(
     // PostPauseHandler y LeIdleNotificationHandler permanecen en NULL
 
     // 4. Registro oficial
-    return NdisMRegisterWdiMiniportDriver(
+    return RtwRegisterMiniportWrapper(
         DriverObject,
         RegistryPath,
         &g_DriverObject,
@@ -271,7 +271,7 @@ typedef struct _NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS {
 
 | # | Hallazgo | Tipo | Detalle |
 |---|----------|------|---------|
-| 1 | **Driver WDI (WiFi Driver Interface)** | **Crítico** | Usa `NdisMRegisterWdiMiniportDriver`, no `NdisMRegisterMiniport`. Es el estándar moderno de Windows 10/11 para WiFi. |
+| 1 | **Driver WDI (WiFi Driver Interface)** | **Crítico** | Usa `RtwRegisterMiniportWrapper`, no `NdisMRegisterMiniport`. Es el estándar moderno de Windows 10/11 para WiFi. |
 | 2 | **WDI 1.1.9** | **Versión** | `0x10109` = Major 1, Minor 1, Build 9. Versión interna de Microsoft, posterior a la WDI 1.0 pública. |
 | 3 | **19 Handlers de WiFi** | **Arquitectura** | 10 callbacks NDIS genéricos + 9 handlers WDI específicos + 2 NULL. |
 | 4 | **`nullsub_1` para callbacks opcionales** | **Diseño** | `CheckForHang` y `PnPEvent` no se implementan; se usa una función vacía para evitar crashes por punteros nulos en NDIS. |
@@ -305,7 +305,7 @@ typedef struct _NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS {
 ### Llama a (Callees directos)
 | Función                          | Dirección       | Binario       | Relación                    | Documentada en         |
 | -------------------------------- | --------------- | ------------- | --------------------------- | ---------------------- |
-| `NdisMRegisterWdiMiniportDriver` | IAT             | `ndis.sys`    | API oficial de registro WDI | (externa)              |
+| `RtwRegisterMiniportWrapper` | IAT             | `ndis.sys`    | API oficial de registro WDI | (externa)              |
 | [[WdiAllocateAdapter]]           | `sub_140055FF0` | `rtwlane.sys` | Handler WDI principal       | [[WdiAllocateAdapter]] |
 | [[WdiOpenAdapter]]               | `sub_140056CE0` | `rtwlane.sys` | Handler WDI                 | [PENDIENTE]            |
 | `MiniportInitializeEx`           | `sub_1400463C0` | `rtwlane.sys` | Callback NDIS               | [PENDIENTE]            |

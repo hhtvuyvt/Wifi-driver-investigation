@@ -1,100 +1,83 @@
 // ================================================================
-// registration.c — Registro del Miniport NDIS y WDI
+// registration.c — Registro del Miniport NDIS 6.50 y WDI 1.1.9
 // ================================================================
 
 #include "include/driver.h"
 
-extern PVOID g_DriverRegistryContext;
+#define RTW_WDI_VERSION_1_1_9 0x00010109
 
-// ── Declaraciones externas de handlers (definidos en stubs.c) ──
-extern VOID MiniportInitializeEx(_Out_ PNDIS_STATUS Status, _Out_ PNDIS_STATUS OpenErrorStatus,
-    _In_ NDIS_HANDLE MiniportAdapterContext, _In_ NDIS_HANDLE MiniportDriverContext,
-    _In_ PNDIS_MINIPORT_INIT_PARAMETERS InitParameters);
-extern VOID MiniportHaltEx(_In_ NDIS_HANDLE MiniportAdapterContext, _In_ NDIS_HALT_ACTION HaltAction);
-extern VOID MiniportDriverUnload(_In_ PDRIVER_OBJECT DriverObject);
-extern NDIS_STATUS SetOptionsHandler(_In_ NDIS_HANDLE NdisDriverHandle, _In_ NDIS_HANDLE DriverContext,
-    _In_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS MiniportDriverCharacteristics);
-extern VOID Stub_DevicePnP_CancelOidHandler(VOID);
+// ── Prototipos de handlers NDIS activos en WDI ──
+// (MiniportDriverUnload ya viene declarado en cleanup.h)
+MINIPORT_SET_OPTIONS             SetOptionsHandler;
+MINIPORT_OID_REQUEST             MiniportOidRequest;
+MINIPORT_RESET                   MiniportResetEx;
+MINIPORT_DEVICE_PNP_EVENT_NOTIFY DevicePnPEventNotifyHandler;
+MINIPORT_SHUTDOWN                MiniportShutdownEx;
+MINIPORT_DIRECT_OID_REQUEST      MiniportDirectOidRequest;
+VOID                             Stub_DevicePnP_CancelOidHandler(VOID);
 
-// ── Wrapper de registro WDI de Realtek ──
-extern NDIS_STATUS NdisMRegisterWdiMiniportDriver(
-    _In_ PDRIVER_OBJECT DriverObject,
-    _In_ PCUNICODE_STRING RegistryPath,
-    _In_ PVOID RegistryContext,
-    _In_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS MiniportCharacteristics,
-    _In_ PNDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS WdiCharacteristics,
-    _Out_ NDIS_HANDLE* NdisDriverHandle
-);
-
-// ── Handlers WDI (definidos en stubs.c) ──
-extern VOID WdiFreeAdapter(PVOID AdapterContext);
-extern NDIS_STATUS WdiOpenAdapter(PVOID AdapterContext, PVOID OpenContext);
-extern VOID WdiCloseAdapter(PVOID AdapterContext);
-extern VOID WdiTalTxRxInitialize(PVOID AdapterContext);
-extern VOID WdiTalTxRxDeinitialize(PVOID AdapterContext);
-extern VOID WdiHangDiagnose(PVOID AdapterContext);
-extern VOID WdiStartOperation(PVOID AdapterContext);
-extern VOID WdiStopOperation(PVOID AdapterContext);
+// ── Prototipos de handlers WDI (TAL) ──
+MINIPORT_WDI_ALLOCATE_ADAPTER           WdiAllocateAdapter;
+MINIPORT_WDI_FREE_ADAPTER               WdiFreeAdapter;
+MINIPORT_WDI_OPEN_ADAPTER               WdiOpenAdapter;
+MINIPORT_WDI_CLOSE_ADAPTER              WdiCloseAdapter;
+MINIPORT_WDI_TAL_TXRX_INITIALIZE        WdiTalTxRxInitialize;
+MINIPORT_WDI_TAL_TXRX_DEINITIALIZE      WdiTalTxRxDeinitialize;
+MINIPORT_WDI_HANG_DIAGNOSE_HANDLER      WdiHangDiagnose;
+MINIPORT_WDI_START_OPERATION_HANDLER    WdiStartOperation;
+MINIPORT_WDI_STOP_OPERATION_HANDLER     WdiStopOperation;
 
 // ================================================================
 // RtwRegisterMiniportWrapper
 // ================================================================
-
-VOID RtwRegisterMiniportWrapper(
-    _In_ PDRIVER_OBJECT DriverObject,
-    _In_ PCUNICODE_STRING RegistryPath,
-    _Inout_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS NdisChars)
+NDIS_STATUS RtwRegisterMiniportWrapper(
+    _In_    PDRIVER_OBJECT                        DriverObject,
+    _In_    PCUNICODE_STRING                      RegistryPath,
+    _Inout_ PNDIS_MINIPORT_DRIVER_CHARACTERISTICS NdisChars
+)
 {
     NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS wdiChars;
 
-    // 1. Inicializar con ceros
-    RtlZeroMemory(&wdiChars, sizeof(NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS));
+    UNREFERENCED_PARAMETER(DriverObject);
+    UNREFERENCED_PARAMETER(RegistryPath);
 
-    // 2. Configurar Header (Revisión 1 estándar de NDIS)
-    wdiChars.Header.Type = 0x80; // Valor interno de NDIS_OBJECT_TYPE_MINIPORT_DRIVER
-    wdiChars.Header.Revision = 1; // NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS_REVISION_1
-    wdiChars.Header.Size = sizeof(NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS);
+    // 1. Configurar estructura WDI 1.1.9
+    RtlZeroMemory(&wdiChars, sizeof(wdiChars));
+    wdiChars.Header.Type = (UCHAR)NDIS_OBJECT_TYPE_MINIPORT_WDI_CHARACTERISTICS; // 0xC0
+    wdiChars.Header.Revision = NDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS_REVISION_1; // 1
+    wdiChars.Header.Size = (USHORT)NDIS_SIZEOF_MINIPORT_WDI_CHARACTERISTICS_REVISION_1; // 0x70
+    wdiChars.WdiVersion = RTW_WDI_VERSION_1_1_9; // 0x10109
 
-    wdiChars.WdiVersion = 0x10109;
+    wdiChars.AllocateAdapterHandler = WdiAllocateAdapter;
+    wdiChars.FreeAdapterHandler = WdiFreeAdapter;
+    wdiChars.OpenAdapterHandler = WdiOpenAdapter;
+    wdiChars.CloseAdapterHandler = WdiCloseAdapter;
+    wdiChars.TalTxRxInitializeHandler = WdiTalTxRxInitialize;
+    wdiChars.TalTxRxDeinitializeHandler = WdiTalTxRxDeinitialize;
+    wdiChars.HangDiagnoseHandler = WdiHangDiagnose;
+    wdiChars.StartOperationHandler = WdiStartOperation;
+    wdiChars.StopOperationHandler = WdiStopOperation;
 
-    // 3. Asignar Handlers WDI
-    wdiChars.AllocateAdapterHandler = (PVOID)WdiAllocateAdapter;
-    wdiChars.FreeAdapterHandler = (PVOID)WdiFreeAdapter;
-    wdiChars.OpenAdapterHandler = (PVOID)WdiOpenAdapter;
-    wdiChars.CloseAdapterHandler = (PVOID)WdiCloseAdapter;
+    wdiChars.PostPauseHandler = NULL;
+    wdiChars.PostRestartHandler = NULL;
+    wdiChars.LeIdleNotificationHandler = NULL;
+    wdiChars.LeCancelIdleNotificationHandler = NULL;
 
-    wdiChars.TalTxRxInitializeHandler = (PVOID)WdiTalTxRxInitialize;
-    wdiChars.TalTxRxDeinitializeHandler = (PVOID)WdiTalTxRxDeinitialize;
-    wdiChars.HangDiagnoseHandler = (PVOID)WdiHangDiagnose;
-    wdiChars.StartOperationHandler = (PVOID)WdiStartOperation;
-    wdiChars.StopOperationHandler = (PVOID)WdiStopOperation;
-
-    // 4. Configurar Handlers NDIS estándar (6.50)
-    NdisChars->MajorNdisVersion = 6;
-    NdisChars->MinorNdisVersion = 50;
-    NdisChars->MajorDriverVersion = 1;
-    NdisChars->MinorDriverVersion = 0;
-    NdisChars->Flags = 0;
-
-    NdisChars->InitializeHandlerEx = (PVOID)MiniportInitializeEx;
-    NdisChars->HaltHandlerEx = (PVOID)MiniportHaltEx;
-    NdisChars->UnloadHandler = (PVOID)MiniportDriverUnload;
-    NdisChars->SetOptionsHandler = (PVOID)SetOptionsHandler;
-
-    // Stubs para handlers opcionales (evita errores de miembros inexistentes)
-    NdisChars->DevicePnPEventNotifyHandler = NULL;
-    NdisChars->ResetHandlerEx = NULL;
-    NdisChars->OidRequestHandler = NULL;
-    NdisChars->ShutdownHandlerEx = NULL;
-    NdisChars->CancelSendHandler = NULL; // Nombre correcto para NDIS 6.0/6.50 base
+    // 2. Configurar handlers base de NDIS
+    NdisChars->SetOptionsHandler = SetOptionsHandler;
+    NdisChars->UnloadHandler = MiniportDriverUnload;
+    NdisChars->OidRequestHandler = MiniportOidRequest;
     NdisChars->CheckForHangHandlerEx = NULL;
-    // NdisChars->IndicateWolPatternHandler = (PVOID)Stub_DevicePnP_CancelOidHandler;
+    NdisChars->ResetHandlerEx = MiniportResetEx;
+    NdisChars->DevicePnPEventNotifyHandler = DevicePnPEventNotifyHandler;
+    NdisChars->ShutdownHandlerEx = MiniportShutdownEx;
+    NdisChars->CancelOidRequestHandler = NULL;
+    NdisChars->DirectOidRequestHandler = MiniportDirectOidRequest;
+    NdisChars->CancelDirectOidRequestHandler = NULL;
 
-    // 5. Llamar al wrapper de registro de Realtek
-    NdisMRegisterWdiMiniportDriver(
-        DriverObject,
-        RegistryPath,
-        g_DriverRegistryContext, // Definido en globals.c
+    // 3. Registrar ante NDIS/WDI a través del wrapper interno de Realtek
+    return RtwInternalRegisterWdiMiniport(
+        &g_GlobalDriverState,
         NdisChars,
         &wdiChars,
         &NdisMiniportDriverHandle

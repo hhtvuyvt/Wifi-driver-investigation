@@ -100,7 +100,7 @@ ulonglong entry(longlong param_1, undefined8 param_2)
         if (-1 < (int)uVar2) {
             uVar1 = WdfBindClassTable(&WDF_BIND_INFO);
             if (-1 < (int)uVar1) {
-                uVar1 = Phase2_PostBindInit();
+                uVar1 = FxStubInitTypes();
                 if (-1 < (int)uVar1) {
                     uVar1 = RegisterDeviceOrReportAnomaly(param_1, param_2);
                     if (-1 < (int)uVar1) {
@@ -219,7 +219,7 @@ nt!IopLoadDriver
         └── DriverEntry                      [[DriverEntry]]
               ├── RegisterDeviceOrReportAnomaly  [[RegisterDeviceOrReportAnomaly]]
               ├── WdfBindClassTable              [[WdfBindClassTable]]
-              ├── Phase2_PostBindInit            [[Phase2_PostBindInit]]
+              ├── FxStubInitTypes                [[FxStubInitTypes]]
               ├── [Hook A] Custom_Realtek_DriverUnload  [[Custom_Realtek_DriverUnload]]
               ├── [Hook B] j_EvtDriverCleanup    [[j_EvtDriverCleanup]]
               └── [on fail] EvtDriverCleanup_Or_Destructor  [[EvtDriverCleanup_Or_Destructor]]

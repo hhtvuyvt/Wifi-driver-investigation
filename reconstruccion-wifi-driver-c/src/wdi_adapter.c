@@ -4,248 +4,332 @@
 
 #include "include/driver.h"
 
-// ================================================================
-// Helpers locales
-// ================================================================
-
-// Macro para el State Machine usando la estructura tipada (sin cálculos manuales)
+#ifndef SET_ADAPTER_STATE
 #define SET_ADAPTER_STATE(adapter, state) \
     do { \
         if ((adapter)->StateMachine.Count < 32) { \
             (adapter)->StateMachine.States[(adapter)->StateMachine.Count++] = (state); \
         } \
     } while (0)
+#endif
 
 #define GET_LOG_CTX() (GetLogContextPtr())
 
 // ================================================================
-// WdiAllocateAdapter
+// WdiAllocateAdapter (MINIPORT_WDI_ALLOCATE_ADAPTER)
 // ================================================================
-
 NDIS_STATUS WdiAllocateAdapter(
-    _In_ NDIS_HANDLE  MiniportAdapterHandle,
-    _In_ PVOID        WdiParams,
-    _In_ PVOID        WdiAdapterContext,
-    _In_ PVOID        WdiCharacteristics,
-    _Out_ PVOID       OutContext)
+    _In_    NDIS_HANDLE                                      NdisMiniportHandle,
+    _In_    NDIS_HANDLE                                      MiniportDriverContext,
+    _In_    PNDIS_MINIPORT_INIT_PARAMETERS                   MiniportInitParameters,
+    _In_    PNDIS_WDI_INIT_PARAMETERS                        NdisWdiInitParameters,
+    _Inout_ PNDIS_MINIPORT_ADAPTER_REGISTRATION_ATTRIBUTES   MiniportAdapterRegistrationAttributes
+)
 {
     PWIFI_ADAPTER adapter = NULL;
     NTSTATUS status = STATUS_UNSUCCESSFUL;
     ULONG wdiVersion = 0;
     ULONG ndisVersion = 0;
-    UCHAR stateSnapshot[sizeof(ADAPTER_STATE_MACHINE)] = { 0 };
+    INT errorCode = 0;
+    INT errorValue = 0;
+    ADAPTER_STATE_MACHINE stateSnapshot = { 0 };
 
-    UNREFERENCED_PARAMETER(WdiParams);
+    UNREFERENCED_PARAMETER(MiniportDriverContext);
 
-    // 1. Logging de inicio
     if (ShouldLog(4)) {
-        LogSimple(GET_LOG_CTX(), 24, g_LogContext);
+        LogSimple(GET_LOG_CTX(), 0x18, g_LogContext);
     }
 
-    // 2. Allocar recurso inicial
+    // 1. Reserva de recurso global inicial y conteo de instancias
     g_AdapterHandle = AllocInitialResource();
     g_AdapterCount++;
 
-    wdiVersion = *(ULONG*)((PUCHAR)WdiCharacteristics + 4);
+    wdiVersion = NdisWdiInitParameters->WdiVersion;
 
-    // 3. Asignar contexto masivo
-    status = AllocateAdapterContext((PVOID*)&adapter, MiniportAdapterHandle);
-    if (status != STATUS_SUCCESS || adapter == NULL) {
-        goto CLEANUP;
+    // 2. Asignar el contexto principal del adaptador Wi-Fi
+    status = AllocateAdapterContext(&adapter, NdisMiniportHandle);
+    if (!NT_SUCCESS(status) || adapter == NULL) {
+        adapter = NULL;
+        goto Cleanup;
     }
 
-    // 4. Fase 1: Inicialización base
+    // 3. Fase 1: Inicialización base y detección de versión NDIS/WDI
+    adapter->StateMachine.Count = 0;
+    adapter->LargeZeroBuffer[0x1FC] = '1';
+    RtlZeroMemory(adapter->LargeZeroBuffer + 0x200, 2000);
+
     SET_ADAPTER_STATE(adapter, 1);
 
-    RtlZeroMemory((PUCHAR)adapter + 0x8179D4, 2000);
-
     ndisVersion = NdisGetVersion();
-    adapter->SubContext_0x648->NdisVersion = ndisVersion;
+    adapter->HalData->NdisVersionInitFlag |= 1;
+    adapter->HalData->NdisVersion = ndisVersion;
 
-    if (wdiVersion < 0x10109) {
-        if (ShouldLog(3)) {
-            LogRich(GET_LOG_CTX(), 26, g_LogContext, wdiVersion, 65801, 0);
-        }
+    PVOID portCommon = *(PVOID*)(adapter->Pad_698 + 0x40);
+    *(PVOID*)((PUCHAR)portCommon + 0xDF8) = NdisWdiInitParameters;
+
+    if (wdiVersion < 0x10109 && ShouldLog(3)) {
+        LogRich(GET_LOG_CTX(), 0x1A, g_LogContext, wdiVersion, 0x10109, 0);
     }
 
-    adapter->PortCommonInfo->WdiVersion = wdiVersion;
-    adapter->SubContext_0x648->NdisVersion = 0x60032;
+    *(ULONG*)((PUCHAR)portCommon + 0x1268) = wdiVersion;
+    adapter->HalData->NdisVersion = 0x00060032; // NDIS 6.50
+    adapter->MiniportAdapterHandle = NdisMiniportHandle;
 
-    // 5. Obtener Device Objects
-    adapter->MiniportAdapterHandle = MiniportAdapterHandle;
+    // 4. Obtener objetos de dispositivo PnP (PDO, FDO, NextDO) y crear WDFDEVICE Miniport
     NdisMGetDeviceProperty(
-        MiniportAdapterHandle,
+        NdisMiniportHandle,
         &adapter->PhysicalDeviceObject,
         &adapter->FunctionalDeviceObject,
         &adapter->NextDeviceObject,
-        NULL, NULL);
+        NULL,
+        NULL
+    );
 
     if (adapter->NextDeviceObject != NULL) {
         adapter->DeviceStackDepth = adapter->NextDeviceObject->StackSize + 1;
     }
 
-    status = STATUS_SUCCESS;
-
-    if (status < 0) {
-        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 27, g_LogContext, status);
-        goto CLEANUP;
+    status = WdfDeviceMiniportCreate(
+        WdfGetDriver(),
+        WDF_NO_OBJECT_ATTRIBUTES,
+        adapter->FunctionalDeviceObject,
+        adapter->NextDeviceObject,
+        adapter->PhysicalDeviceObject,
+        &adapter->WdfDevice
+    );
+    if (!NT_SUCCESS(status)) {
+        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 0x1B, g_LogContext, status);
+        goto Cleanup;
     }
-    if (ShouldLog(4)) LogEventNoName(GET_LOG_CTX(), 28, g_LogContext, status);
 
-    // 6. Fase 3: Inits post-device creation
+    if (ShouldLog(4)) LogEventNoName(GET_LOG_CTX(), 0x1C, g_LogContext, status);
+
+    // 5. Fase 3: Inicialización de subcomponentes y búsqueda de recursos PCI
+    InitPostDeviceCreation(adapter);
+    InitComponentA(adapter);
+    InitComponentB(adapter);
+
     SET_ADAPTER_STATE(adapter, 3);
-    InitPostDeviceCreation();
-    InitComponentA();
-    InitComponentB();
 
-    status = InitHwStep1();
-    if (status != STATUS_SUCCESS) {
-        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 29, g_LogContext, status);
-        goto CLEANUP;
+    status = InitHwStep1(adapter);
+    if (!NT_SUCCESS(status)) {
+        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 0x1D, g_LogContext, status);
+        goto Cleanup;
     }
 
-    status = ConfigAdapter(adapter, WdiAdapterContext, NULL, NULL);
-    if (status != STATUS_SUCCESS) {
-        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 30, g_LogContext, status);
-        goto CLEANUP;
+    status = N6PciFindAdapter(
+        adapter,
+        MiniportInitParameters->AllocatedResources,
+        &errorCode,
+        &errorValue
+    );
+    if (!NT_SUCCESS(status)) {
+        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 0x1E, g_LogContext, status);
+        goto Cleanup;
     }
 
-    // 7. Fase 11: Configuración y Checks PCI
+    // 6. Fase 11 (0x0B): Validación de chip PCIe y disponibilidad de recursos
     SET_ADAPTER_STATE(adapter, 11);
 
-    if (adapter->HardwareChipType == 0x39 && PciCheckDevice() == TRUE) {
-        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 31, g_LogContext);
+    if (adapter->HardwareChipType == 0x39 && PciCheckDevice(&adapter->MiniportAdapterHandle) == TRUE) {
+        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 0x1F, g_LogContext);
         g_PciErrorFlags |= 0x10;
-        status = 0xC0010006;
-        goto CLEANUP;
+        status = NDIS_STATUS_ADAPTER_NOT_FOUND; // 0xC0010006
+        goto Cleanup;
     }
 
-    if (CheckResourceAvailability(adapter, adapter->PciDeviceId) == TRUE) {
-        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 32, g_LogContext);
-        status = STATUS_INSUFFICIENT_RESOURCES;
-        goto CLEANUP;
+    if (adapter->HalData->InterruptThreadEnableFlag != 0) {
+        adapter->Pad_8181A4[0x128C] = 1;
+        adapter->Pad_8181A4[0x12FC] = adapter->HalData->InterruptConfigByte;
     }
 
-    // 8. Fase 4: Inicialización principal de HW
+    if (CheckResourceAvailability(adapter, adapter->HardwareChipType) == TRUE) {
+        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 0x20, g_LogContext);
+        status = NDIS_STATUS_RESOURCES; // 0xC000009A
+        goto Cleanup;
+    }
+
+    // 7. Fase 4: Inicialización principal de Hardware (HAL / PHY / MAC)
+    InitPreHw(adapter);
+    Stub_DevicePnP_CancelOidHandler();
+    InitPrePhy(adapter);
+
     SET_ADAPTER_STATE(adapter, 4);
 
-    InitPreHw();
-    MiniportNoop(adapter);
-
-    status = InitHwMain();
-    if (status != STATUS_SUCCESS) {
-        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 33, g_LogContext, status);
-        goto CLEANUP;
+    status = RtwInitHardwarePhase4(adapter);
+    if (!NT_SUCCESS(status)) {
+        if (ShouldLog(2)) LogEventNoName(GET_LOG_CTX(), 0x21, g_LogContext, status);
+        goto Cleanup;
     }
 
-    InitPhyMac(adapter, *(UCHAR*)((PUCHAR)adapter->SubContext_0x648 + 0x54));
-    adapter->SubContext_0x648->MagicValue_0x13DC = 0x926;
-    InitComponentC();
-    InitComponentD();
-    InitComponentE();
+    InitPhyMac(adapter);
+    adapter->HalData->MagicValue_13DC = 0x926;
 
-    if (*(UCHAR*)((PUCHAR)adapter + 0x62CFAF) != 0) {
-        InitConditionalA();
+    InitComponentC(adapter);
+    InitComponentD(adapter);
+    InitComponentE(adapter);
+
+    if (adapter->Pad_62CF00[0x2AF] != 0) {
+        InitConditionalA(adapter);
     }
-    if (*(UCHAR*)((PUCHAR)adapter + 0x62CFB5) != 0 ||
-        *(UCHAR*)((PUCHAR)adapter + 0x62CFB6) != 0 ||
-        *(UCHAR*)((PUCHAR)adapter + 0x62CFB7) != 0) {
-        InitConditionalB();
+    if (adapter->Pad_62CF00[0x2B5] != 0 ||
+        adapter->Pad_62CF00[0x2B6] != 0 ||
+        adapter->Pad_62CF00[0x2B7] != 0) {
+        InitConditionalB(adapter);
     }
-    if (*(UCHAR*)((PUCHAR)adapter + 0x62CFB1) != 0 ||
-        *(UCHAR*)((PUCHAR)adapter + 0x62CFB2) != 0) {
-        InitConditionalC();
+    if (adapter->Pad_62CF00[0x2B1] != 0 ||
+        adapter->Pad_62CF00[0x2B2] != 0) {
+        InitConditionalC(adapter);
     }
 
-    InitPrePciCheck();
+    InitPrePciCheck(adapter);
 
-    if (adapter->PortCommonInfo != NULL && adapter->PortCommonInfo->Dot11dContext != NULL &&
-        *(UCHAR*)((PUCHAR)adapter->PortCommonInfo->Dot11dContext + 0x20) == 1 &&
-        PciValidate() != STATUS_SUCCESS) {
+    PVOID dot11dCtx = *(PVOID*)((PUCHAR)portCommon + 0x88C8);
+    if (dot11dCtx != NULL && *(UCHAR*)((PUCHAR)dot11dCtx + 0x20) == 1 &&
+        PciValidate(adapter) != 0) {
         if (ShouldLog(2)) {
-            LogNamedEvent(GET_LOG_CTX(), 34, g_LogContext, "N6PciWdiAllocateAdapter");
+            LogNamedEvent(GET_LOG_CTX(), 0x22, g_LogContext, "N6PciWdiAllocateAdapter");
         }
         status = STATUS_UNSUCCESSFUL;
-        goto CLEANUP;
+        goto Cleanup;
     }
 
-    InitComponentF();
-    InitComponentG();
-    InitComponentH();
-    InitComponentI();
-    InitComponentJ();
-    InitComponentK();
-    InitComponentL();
+    InitComponentF(adapter);
+    InitComponentG(adapter);
+    InitComponentH(adapter);
+    InitComponentI(adapter);
+    InitComponentJ(adapter);
+    InitComponentK(adapter);
+    if (adapter->VirtualCallTable != NULL) {
+        adapter->VirtualCallTable();
+    }
+    InitComponentL(adapter);
 
-    // 9. Creación de Threads
-    if (*(UCHAR*)((PUCHAR)adapter + 0xC59EB) != 0) {
-        CreateAdapterThread(adapter, (PUCHAR)adapter + 0x10323A, (PVOID)RxHandleInterruptThread,
-            "RxHandleInterruptThread", 1, 2000, NULL);
-        SignalThreadA(adapter, (PUCHAR)adapter + 0x10323A, 0, NULL);
+    // 8. Creación de hilos de trabajo (Rx e Interrupciones) y Timers de plataforma
+    if (adapter->Pad_62CF00[600] != 0) {
+        RtCreateWorkerThread(
+            adapter,
+            (PRTW_THREAD_CTX)(adapter->Pad_8181A4 + 0x122C),
+            RxHandleInterruptThreadProc,
+            "RxHandleInterruptThread",
+            1,
+            2000,
+            NULL
+        );
+        SignalThreadA(adapter, (PRTW_THREAD_CTX)(adapter->Pad_8181A4 + 0x122C), 0, NULL);
     }
 
-    if (*(UCHAR*)((PUCHAR)adapter + 0x103246) != 0) {
-        CreateAdapterThread(adapter, (PUCHAR)adapter + 0x103248, (PVOID)InterruptThreadHandler,
-            "InterruptThread", 1, 2000, NULL);
+    if (adapter->Pad_8181A4[0x128C] != 0) {
+        RtCreateWorkerThread(
+            adapter,
+            (PRTW_THREAD_CTX)(adapter->Pad_8181A4 + 0x1294),
+            InterruptThreadProc,
+            "InterruptThread",
+            1,
+            2000,
+            NULL
+        );
     }
 
-    InitComponentM();
+    InitPlatformWorkItemsAndTimers(adapter);
 
-    // 10. Fase 13: Post-Init
+    // 9. Fase 13 (0x0D): Post-inicialización final
     SET_ADAPTER_STATE(adapter, 13);
-    PrePostInit();
+    PrePostInit(adapter);
 
-    status = PostInitFinal();
-    if (status != STATUS_SUCCESS) {
-        if (ShouldLog(2)) LogSimple(GET_LOG_CTX(), 35, g_LogContext);
-        goto CLEANUP;
+    status = PostInitFinal(adapter);
+    if (!NT_SUCCESS(status)) {
+        if (ShouldLog(2)) LogSimple(GET_LOG_CTX(), 0x23, g_LogContext);
+        goto Cleanup;
     }
 
-    // 11. Fase 7: Pre-PnP Check
+    // 10. Fase 7: Verificación PnP y arranque de hilos WDI (Task y Property)
     SET_ADAPTER_STATE(adapter, 7);
 
-    if (*(UCHAR*)((PUCHAR)adapter + 0xADD) != 0) {
-        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 36, g_LogContext);
-        status = 0xC0010006;
-        goto CLEANUP;
+    if (adapter->PnPFlag_ADD != 0) {
+        if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 0x24, g_LogContext);
+        status = NDIS_STATUS_ADAPTER_NOT_FOUND; // 0xC0010006
+        goto Cleanup;
     }
 
-    // 12. ÉXITO
-    CreateWorkItem(adapter, (PUCHAR)adapter->PortCommonInfo + 0x36C, (PVOID)PnpWorkItemHandler, adapter, "PnpWorkItem");
-    *(ULONG*)((PUCHAR)adapter->PortCommonInfo + 0x3E8) = 1;
+    InitializePlatformWorkItem(
+        adapter,
+        (PRTW_WORK_ITEM_CTX)((PUCHAR)adapter + 0x314),
+        (PVOID)(ULONG_PTR)PnpWorkItemCallback,
+        adapter,
+        "PnpWorkItem"
+    );
 
-    CreateAdapterThread(adapter, (PUCHAR)adapter->PortCommonInfo + 0xEC8, (PVOID)TaskThreadHandler,
-        "TaskThread", 1, 0, NULL);
-    SignalThreadB(adapter, (PUCHAR)adapter->PortCommonInfo + 0xEC8, 0, NULL);
+    *(ULONG*)((PUCHAR)adapter + 0x3EC + 0x34) = 1;
 
-    CreateAdapterThread(adapter, (PUCHAR)adapter->PortCommonInfo + 0x1070, (PVOID)PropertyThreadHandler,
-        "PropertyThread", 1, 0, NULL);
-    SignalThreadB(adapter, (PUCHAR)adapter->PortCommonInfo + 0x1070, 0, NULL);
+    RtCreateWorkerThread(
+        adapter,
+        (PRTW_THREAD_CTX)((PUCHAR)portCommon + 0xE08),
+        WdiTaskThreadProc,
+        "TaskThread",
+        1,
+        0,
+        NULL
+    );
+    SignalThreadB(adapter, (PRTW_THREAD_CTX)((PUCHAR)portCommon + 0xE08), 0, NULL);
 
-    if (adapter->SubContext_0x648->Flag_0x26F3 != 0) {
-        InitConditionalD();
+    RtCreateWorkerThread(
+        adapter,
+        (PRTW_THREAD_CTX)((PUCHAR)portCommon + 0xE68),
+        WdiPropertyThreadProc,
+        "PropertyThread",
+        1,
+        0,
+        NULL
+    );
+    SignalThreadB(adapter, (PRTW_THREAD_CTX)((PUCHAR)portCommon + 0xE68), 0, NULL);
+
+    if (adapter->HalData->PostInitExtraFlag != 0) {
+        InitConditionalD(adapter);
     }
 
-    // Llenar contexto de salida
-    PWDI_ADAPTER_CONTEXT outCtx = (PWDI_ADAPTER_CONTEXT)OutContext;
-    outCtx->Header = 0x1C029E;
-    outCtx->CapabilitiesSize = 0x140;
-    outCtx->Version = 5;
-    outCtx->Adapter = adapter;
+    // 11. Registro de atributos del adaptador Miniport ante NDIS
+    if (MiniportAdapterRegistrationAttributes != NULL) {
+        RtlZeroMemory(
+            MiniportAdapterRegistrationAttributes,
+            sizeof(NDIS_MINIPORT_ADAPTER_REGISTRATION_ATTRIBUTES)
+        );
+
+        MiniportAdapterRegistrationAttributes->Header.Type =
+            NDIS_OBJECT_TYPE_MINIPORT_ADAPTER_REGISTRATION_ATTRIBUTES;
+        MiniportAdapterRegistrationAttributes->Header.Revision =
+            NDIS_MINIPORT_ADAPTER_REGISTRATION_ATTRIBUTES_REVISION_2;
+        MiniportAdapterRegistrationAttributes->Header.Size =
+            NDIS_SIZEOF_MINIPORT_ADAPTER_REGISTRATION_ATTRIBUTES_REVISION_2;
+        MiniportAdapterRegistrationAttributes->MiniportAdapterContext = (NDIS_HANDLE)adapter;
+        MiniportAdapterRegistrationAttributes->AttributeFlags =
+            NDIS_MINIPORT_ATTRIBUTES_HARDWARE_DEVICE |
+            NDIS_MINIPORT_ATTRIBUTES_BUS_MASTER |
+            NDIS_MINIPORT_ATTRIBUTES_SURPRISE_REMOVE_OK;
+        MiniportAdapterRegistrationAttributes->CheckForHangTimeInSeconds = 2;
+        MiniportAdapterRegistrationAttributes->InterfaceType = NdisInterfacePci;
+    }
+
+    // NdisWdiInitParameters->WdiDataApi ya contiene los callbacks de Windows (UE)
+    // que el driver invocará luego (ej. OpenAdapterCompleteHandler). No se deben sobrescribir.
 
     adapter->IsActive_EEA = 1;
 
-    if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 37, g_LogContext);
-
-    return STATUS_SUCCESS;
-
-CLEANUP:
-    if (ShouldLog(4)) LogSimple(GET_LOG_CTX(), 38, g_LogContext);
-
-    if (adapter != NULL) {
-        RtlCopyMemory(stateSnapshot, &adapter->StateMachine, sizeof(ADAPTER_STATE_MACHINE));
-        SaveStateSnapshot(adapter, stateSnapshot);
+    if (ShouldLog(4)) {
+        LogSimple(GET_LOG_CTX(), 0x25, g_LogContext);
     }
+    return NDIS_STATUS_SUCCESS;
 
+Cleanup:
+    if (ShouldLog(2)) {
+        LogEventNoName(GET_LOG_CTX(), 0x26, g_LogContext, status);
+    }
+    if (adapter != NULL) {
+        RtlCopyMemory(&stateSnapshot, &adapter->StateMachine, sizeof(ADAPTER_STATE_MACHINE));
+        RtRollbackAndCleanupAdapterResources(adapter, &stateSnapshot);
+    }
+    if (g_AdapterCount > 0) {
+        g_AdapterCount--;
+    }
     return status;
 }

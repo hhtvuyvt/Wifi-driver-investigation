@@ -1,80 +1,105 @@
+// ================================================================
+// wdi_adapter.h — Declaraciones del adaptador WDI 1.1.9 y sus subrutinas
+// ================================================================
+
 #ifndef WDI_ADAPTER_H
 #define WDI_ADAPTER_H
 
-#include "wdf_types.h"
+#include <ntddk.h>
+#include <ndis.h>
+#include <dot11wdi.h>
+#include <wdf.h>
+#include <wdfminiport.h>
 
-// Constantes
-#define WDI_VERSION_1_1_9               0x00010109
+// Constantes WDI / Hardware RTL8822C
 #define WDI_VERSION_MIN                 WDI_VERSION_1_1_9
 #define WDI_HEADER_MAGIC                0x007001C0
-#define STATUS_NDIS_PCI_ERROR           ((NTSTATUS)0xC0010002)
-#define PCI_DEVICE_ID_57                57
-#define ADAPTER_ZERO_SIZE               0x7D0
+#define PCI_DEVICE_ID_57                0x39        // 57 en decimal
+#define ADAPTER_ZERO_SIZE               0x7D0       // 2000 bytes
 
-// ETW Tags
-#define ETW_TAG_ALLOC_BEGIN             24
-#define ETW_TAG_WDI_VERSION             25
-#define ETW_TAG_WDI_VERSION_LOW         26
-#define ETW_TAG_WDF_DEVICE_FAIL         27
-#define ETW_TAG_WDF_DEVICE_OK           28
-#define ETW_TAG_INIT_HW1_FAIL           29
-#define ETW_TAG_CONFIG_FAIL             30
-#define ETW_TAG_PCI_CHECK_FAIL          31
-#define ETW_TAG_INSUFFICIENT_RES        32
-#define ETW_TAG_INIT_HW_FAIL            33
-#define ETW_TAG_PCI_ALLOC_FAIL          34
-#define ETW_TAG_POSTINIT_FAIL           35
-#define ETW_TAG_PRECHECK_FAIL           36
-#define ETW_TAG_ALLOC_SUCCESS           37
-#define ETW_TAG_ALLOC_CLEANUP           38
+// ETW Tags de WdiAllocateAdapter
+#define ETW_TAG_ALLOC_BEGIN             0x18        // 24
+#define ETW_TAG_WDI_VERSION             0x19        // 25
+#define ETW_TAG_WDI_VERSION_LOW         0x1A        // 26
+#define ETW_TAG_WDF_DEVICE_FAIL         0x1B        // 27
+#define ETW_TAG_WDF_DEVICE_OK           0x1C        // 28
+#define ETW_TAG_INIT_HW1_FAIL           0x1D        // 29
+#define ETW_TAG_CONFIG_FAIL             0x1E        // 30
+#define ETW_TAG_PCI_CHECK_FAIL          0x1F        // 31
+#define ETW_TAG_INSUFFICIENT_RES        0x20        // 32
+#define ETW_TAG_INIT_HW_FAIL            0x21        // 33
+#define ETW_TAG_PCI_ALLOC_FAIL          0x22        // 34
+#define ETW_TAG_POSTINIT_FAIL           0x23        // 35
+#define ETW_TAG_PRECHECK_FAIL           0x24        // 36
+#define ETW_TAG_ALLOC_SUCCESS           0x25        // 37
+#define ETW_TAG_ALLOC_CLEANUP           0x26        // 38
 
-// Función principal
-NDIS_STATUS WdiAllocateAdapter(
-	NDIS_HANDLE MiniportAdapterHandle,
-	PVOID WdiParams, PVOID WdiAdapterContext,
-	PVOID WdiCharacteristics, PVOID OutContext);
+// Forward declarations de estructuras internas de Realtek
+typedef struct _WIFI_ADAPTER WIFI_ADAPTER, * PWIFI_ADAPTER;
+typedef struct _RTW_WORK_ITEM_CTX RTW_WORK_ITEM_CTX, * PRTW_WORK_ITEM_CTX;
+typedef struct _RTW_THREAD_CTX RTW_THREAD_CTX, * PRTW_THREAD_CTX;
+typedef struct _ADAPTER_STATE_MACHINE ADAPTER_STATE_MACHINE, * PADAPTER_STATE_MACHINE;
 
-VOID MiniportNoop(PVOID Adapter);
+// ================================================================
+// Función principal WDI (MINIPORT_WDI_ALLOCATE_ADAPTER)
+// ================================================================
+MINIPORT_WDI_ALLOCATE_ADAPTER WdiAllocateAdapter;
 
-// Stubs de init
-PVOID    AllocInitialResource(VOID);
-NTSTATUS AllocateAdapterContext(PVOID* Adapter, NDIS_HANDLE Handle);
-VOID     InitPostDeviceCreation(VOID);
-VOID     InitComponentA(VOID);
-VOID     InitComponentB(VOID);
-NTSTATUS InitHwStep1(VOID);
-NTSTATUS ConfigAdapter(PVOID, PVOID, PVOID, PVOID);
-BOOLEAN  PciCheckDevice(VOID);
-BOOLEAN  CheckResourceAvailability(PVOID, USHORT);
-VOID     InitPreHw(VOID);
-VOID     InitComponentC(VOID);
-NTSTATUS InitHwMain(VOID);
-VOID     InitPhyMac(PVOID, UCHAR);
-VOID     InitComponentD(VOID);
-VOID     InitComponentE(VOID);
-VOID     InitComponentF(VOID);
-VOID     InitPrePciCheck(VOID);
-NTSTATUS PciValidate(VOID);
-VOID     InitComponentG(VOID);
-VOID     InitComponentH(VOID);
-VOID     InitComponentI(VOID);
-VOID     InitComponentJ(VOID);
-VOID     InitComponentK(VOID);
-VOID     InitComponentL(VOID);
-VOID     InitComponentM(VOID);
-NTSTATUS PostInitFinal(VOID);
-VOID     PrePostInit(VOID);
-VOID     SaveStateSnapshot(PVOID, PVOID);
-VOID     InitConditionalA(VOID);
-VOID     InitConditionalB(VOID);
-VOID     InitConditionalC(VOID);
-VOID     InitConditionalD(VOID);
+// ================================================================
+// Subrutinas de inicialización de hardware y recursos PCI
+// ================================================================
+PVOID       AllocInitialResource(VOID);
+NTSTATUS    AllocateAdapterContext(_Out_ PWIFI_ADAPTER* Adapter, _In_ NDIS_HANDLE Handle);
+NTSTATUS    N6PciFindAdapter(
+    _In_  PWIFI_ADAPTER       Adapter,
+    _In_  PNDIS_RESOURCE_LIST AllocatedResources,
+    _Out_ PINT                OutErrorCode,
+    _Out_ PINT                OutErrorValue
+);
 
-// Thread handlers
-VOID RxHandleInterruptThread(VOID);
-VOID InterruptThreadHandler(VOID);
-VOID TaskThreadHandler(VOID);
-VOID PropertyThreadHandler(VOID);
-VOID PnpWorkItemHandler(VOID);
+VOID        InitPostDeviceCreation(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentA(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentB(_In_ PWIFI_ADAPTER Adapter);
+NTSTATUS    InitHwStep1(_In_ PWIFI_ADAPTER Adapter);
+BOOLEAN     PciCheckDevice(_In_ PNDIS_HANDLE MiniportHandlePtr);
+BOOLEAN     CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR ChipType);
+VOID        InitPreHw(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitPrePhy(_In_ PWIFI_ADAPTER Adapter);
+NTSTATUS    RtwInitHardwarePhase4(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitPhyMac(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentC(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentD(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentE(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentF(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentG(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentH(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentI(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentJ(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentK(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitComponentL(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitPrePciCheck(_In_ PWIFI_ADAPTER Adapter);
+NTSTATUS    PciValidate(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitPlatformWorkItemsAndTimers(_In_ PWIFI_ADAPTER Adapter);
+VOID        PrePostInit(_In_ PWIFI_ADAPTER Adapter);
+NTSTATUS    PostInitFinal(_In_ PWIFI_ADAPTER Adapter);
 
-#endif
+VOID        InitConditionalA(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitConditionalB(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitConditionalC(_In_ PWIFI_ADAPTER Adapter);
+VOID        InitConditionalD(_In_ PWIFI_ADAPTER Adapter);
+
+VOID RtRollbackAndCleanupAdapterResources(
+    _In_ PWIFI_ADAPTER Adapter,
+    _In_ PADAPTER_STATE_MACHINE StateSnapshot
+);
+
+// ================================================================
+// Callbacks de hilos y WorkItems del adaptador
+// ================================================================
+VOID        RxHandleInterruptThreadProc(_In_ PRTW_THREAD_CTX ThreadCtx);
+VOID        InterruptThreadProc(_In_ PRTW_THREAD_CTX ThreadCtx);
+VOID        WdiTaskThreadProc(_In_ PRTW_THREAD_CTX ThreadCtx);
+VOID        WdiPropertyThreadProc(_In_ PRTW_THREAD_CTX ThreadCtx);
+VOID        PnpWorkItemCallback(_In_ PVOID Context);
+
+#endif // WDI_ADAPTER_H
