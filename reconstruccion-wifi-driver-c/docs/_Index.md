@@ -14,7 +14,7 @@ Proyecto de reconstrucción de un driver WiFi Realtek
 | `driver_entry.c` | [[DriverEntry]] | ✅ Completo | [[DriverEntry]] |
 | `wdf_bind_class_table.c` | [[WdfBindClassTable]] | ✅ Completo | [[WdfBindClassTable]] |
 | `phase2_post_bind_init.c` | [[FxStubInitTypes]] | ✅ Completo | [[FxStubInitTypes]] |
-| `register_device.c` | [[RegisterDeviceOrReportAnomaly]] | ⬜ Pendiente | — |
+| `register_device.c` | [[RealtekDriverMain]] | ⬜ Pendiente | — |
 | `cleanup.c` | [[EvtDriverCleanup]] | ⬜ Pendiente | — |
 | `hooks.c` | [[Custom_DriverUnload]] | ⬜ Pendiente | — |
 | `globals.c` | Variables globales | ✅ | [[_Glossary]] |

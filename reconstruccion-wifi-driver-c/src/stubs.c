@@ -5,32 +5,50 @@
 #include "include/driver.h"
 
 // ── InitDeviceContext (0x140a7bf90 / subcomponentes) ─────
-PVOID InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT Table)
+PVOID InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT SubComponentTable)
 {
     PVOID ctx = &g_DeviceContext;
-    if (Table == NULL) {
+    if (SubComponentTable == NULL) {
         return NULL;
     }
 
-    Table[0].State = 0; Table[0].Name = "DeviceExt";
-    Table[0].Context = (PVOID)((PUCHAR)ctx + 0x00); Table[0].Flags = 0; Table[0].IsActive = (PVOID)1;
+    SubComponentTable->IsActive = 1;
+    SubComponentTable->State = 0;
+    SubComponentTable->Name = "DeviceExt";
+    SubComponentTable->Context = (PVOID)((PUCHAR)ctx + 0x00);
+    SubComponentTable->Flags = 0;
 
-    Table[1].State = 0; Table[1].Name = "WcbQueue";
-    Table[1].Context = (PVOID)((PUCHAR)ctx + 0x30); Table[1].Flags = 0; Table[1].IsActive = (PVOID)1;
+    SubComponentTable[1].Name = "WcbQueue";
+    SubComponentTable[1].Context = (PVOID)((PUCHAR)ctx + 0x30); 
+    SubComponentTable[1].State = 0; 
+    SubComponentTable[1].Flags = 0; 
+    SubComponentTable[1].IsActive = (PVOID)1;
 
-    Table[2].State = 0; Table[2].Name = "DevQueue";
-    Table[2].Context = (PVOID)((PUCHAR)ctx + 0x20); Table[2].Flags = 0; Table[2].IsActive = (PVOID)1;
+    SubComponentTable[2].Name = "DevQueue";
+    SubComponentTable[2].Context = (PVOID)((PUCHAR)ctx + 0x20); 
+    SubComponentTable[2].State = 0; 
+    SubComponentTable[2].Flags = 0; 
+    SubComponentTable[2].IsActive = (PVOID)1;
 
-    Table[3].State = 0; Table[3].Name = "Dpc";
-    Table[3].Context = (PVOID)((PUCHAR)ctx + 0x48); Table[3].Flags = 0; Table[3].IsActive = (PVOID)1;
+    SubComponentTable[3].Name = "Dpc";
+    SubComponentTable[3].Context = (PVOID)((PUCHAR)ctx + 0x48); 
+    SubComponentTable[3].State = 0; 
+    SubComponentTable[3].Flags = 0; 
+    SubComponentTable[3].IsActive = (PVOID)1;
 
-    Table[4].State = 0; Table[4].Name = "Reserved";
-    Table[4].Context = (PVOID)((PUCHAR)ctx + 0x50); Table[4].Flags = 0; Table[4].IsActive = (PVOID)1;
+    SubComponentTable[4].Name = "Reserved";
+    SubComponentTable[4].Context = (PVOID)((PUCHAR)ctx + 0x50); 
+    SubComponentTable[4].State = 0; 
+    SubComponentTable[4].Flags = 0; 
+    SubComponentTable[4].IsActive = (PVOID)1;
 
-    Table[5].State = 0; Table[5].Name = "Terminator";
-    Table[5].Context = NULL; Table[5].Flags = 0; Table[5].IsActive = (PVOID)1;
+    SubComponentTable[5].Name = "Terminator";
+    SubComponentTable[5].Context = NULL; 
+    SubComponentTable[5].State = 0; 
+    SubComponentTable[5].Flags = 0; 
+    SubComponentTable[5].IsActive = (PVOID)1;
 
-    return (PVOID)Table[5].Name;
+    return (PVOID)SubComponentTable[5].Name;
 }
 
 // ── Inicialización temprana y ETW (pendientes) ───────────

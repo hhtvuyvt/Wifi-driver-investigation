@@ -28,11 +28,11 @@
     {
       "id": "register-device",
       "type": "backend",
-      "label": "RegisterDeviceOrReportAnomaly",
+      "label": "RealtekDriverMain",
       "sublabel": "Prepara el registro del dispositivo",
       "tag": "rtwlane.sys",
-      "pos": [520, 220],
-      "size": [205, 76]
+      "pos": [ 520, 220 ],
+      "size": [ 205, 76 ]
     },
     {
       "id": "miniport-registration",
