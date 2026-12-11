@@ -194,6 +194,7 @@
 		<ClCompile Include="src\wdi_open_worker.c" />
 		<ClCompile Include="src\threading.c" />
 		<ClCompile Include="src\wait_firmware.c" />
+		<ClCompile Include="src/adapter_context.c" />
 	</ItemGroup>
 
 	<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

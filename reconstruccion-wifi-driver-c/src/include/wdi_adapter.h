@@ -49,7 +49,12 @@ MINIPORT_WDI_ALLOCATE_ADAPTER WdiAllocateAdapter;
 // Subrutinas de inicialización de hardware y recursos PCI
 // ================================================================
 PVOID       AllocInitialResource(VOID);
-NTSTATUS    AllocateAdapterContext(_Out_ PWIFI_ADAPTER* Adapter, _In_ NDIS_HANDLE Handle);
+NTSTATUS NdisAllocateAdapterMemory(
+    _In_  NDIS_HANDLE    MiniportAdapterHandle,
+    _Out_ PWIFI_ADAPTER* OutAdapter,
+    _In_  SIZE_T         AdapterSize
+);
+
 NTSTATUS    N6PciFindAdapter(
     _In_  PWIFI_ADAPTER       Adapter,
     _In_  PNDIS_RESOURCE_LIST AllocatedResources,
@@ -92,6 +97,12 @@ VOID RtRollbackAndCleanupAdapterResources(
     _In_ PWIFI_ADAPTER Adapter,
     _In_ PADAPTER_STATE_MACHINE StateSnapshot
 );
+
+NDIS_STATUS AllocateAdapterContext(
+    _Out_ PWIFI_ADAPTER* OutAdapter,
+    _In_  NDIS_HANDLE    MiniportAdapterHandle
+);
+
 
 // ================================================================
 // Callbacks de hilos y WorkItems del adaptador

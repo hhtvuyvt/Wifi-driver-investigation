@@ -244,7 +244,7 @@ ULONG LookupNamedResource(_In_ PCSTR ResourceName)
     return 'RtwM';
 }
 
-BOOLEAN AllocateTrackedMemory(
+ULONG AllocateTrackedMemory(
     _In_  PWIFI_ADAPTER Adapter,
     _In_  ULONG         Tag,
     _Out_ PVOID* OutBuffer,
@@ -252,9 +252,17 @@ BOOLEAN AllocateTrackedMemory(
 )
 {
     UNREFERENCED_PARAMETER(Adapter);
-    if (OutBuffer == NULL || Size == 0) return FALSE;
+    if (OutBuffer == NULL || Size == 0) return 1;
     *OutBuffer = ExAllocatePool2(POOL_FLAG_NON_PAGED, Size, Tag);
-    return (*OutBuffer != NULL) ? TRUE : FALSE;
+    return (*OutBuffer != NULL) ? 0 : 1;
+}
+
+VOID FreeTrackedMemory(_In_ PVOID Buffer, _In_ SIZE_T Size)
+{
+    UNREFERENCED_PARAMETER(Size);
+    if (Buffer != NULL) {
+        ExFreePoolWithTag(Buffer, 'RtwM');
+    }
 }
 
 VOID InitializePlatformWorkItem(
@@ -270,16 +278,6 @@ VOID InitializePlatformWorkItem(
     UNREFERENCED_PARAMETER(Callback);
     UNREFERENCED_PARAMETER(Context);
     UNREFERENCED_PARAMETER(Name);
-}
-
-NTSTATUS AllocateAdapterContext(
-    _Out_ PWIFI_ADAPTER* Adapter,
-    _In_  NDIS_HANDLE    Handle
-)
-{
-    UNREFERENCED_PARAMETER(Handle);
-    if (Adapter != NULL) *Adapter = NULL;
-    return STATUS_INSUFFICIENT_RESOURCES;
 }
 
 // ── Subrutinas de Hardware PCIe / HAL pendientes ──────────
@@ -467,3 +465,40 @@ VOID FUN_14011AE48(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR Arg1, _In_ ULONG FlagM
     UNREFERENCED_PARAMETER(FlagMask);
     UNREFERENCED_PARAMETER(LineTag);
 }
+
+// ── Stubs temporales para AllocateAdapterContext ──────────
+VOID     FUN_14015f75c(VOID) {}
+
+VOID FUN_140030ba4(_In_ PVOID Buffer, _In_ SIZE_T Size)
+{
+    UNREFERENCED_PARAMETER(Size);
+    if (Buffer != NULL) {
+        ExFreePoolWithTag(Buffer, 'RtwM');
+    }
+}
+
+// ── Stubs de Profundidad 2 para adapter_context.obj ───────
+VOID     TraceAllocateAdapterStart(VOID) {}
+VOID     InitDot11dContextFields(_In_ PVOID Dot11dContext) { UNREFERENCED_PARAMETER(Dot11dContext); }
+VOID     InitExtPwrInfoFields(_In_ PVOID ExtPwrInfoContext) { UNREFERENCED_PARAMETER(ExtPwrInfoContext); }
+
+PVOID    InitPrimaryPortContext(_In_ PWIFI_ADAPTER Adapter) { return Adapter; }
+VOID     CleanupPrimaryPortContext(_In_ PVOID PortCtx) { UNREFERENCED_PARAMETER(PortCtx); }
+BOOLEAN  FUN_14017dbf0(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return TRUE; }
+VOID     CleanupMgntContext(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+BOOLEAN  FUN_1400bfdec(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return TRUE; }
+BOOLEAN  FUN_1400c0490(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return TRUE; }
+BOOLEAN  FUN_1400bfcd4(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return TRUE; }
+NTSTATUS FUN_1401489f4(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_SUCCESS; }
+VOID     FUN_140149048(_In_ PVOID SubCtx) { UNREFERENCED_PARAMETER(SubCtx); }
+VOID     FUN_140149458(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+NTSTATUS FUN_140097524(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_SUCCESS; }
+VOID     CleanupSubPhase2_A(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+NTSTATUS FUN_1401341b8(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_SUCCESS; }
+VOID     CleanupSubPhase2_B(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+VOID     FUN_14009839c(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+VOID     FUN_140171344(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR Flag, _In_ PVOID Callback) { UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(Flag); UNREFERENCED_PARAMETER(Callback); }
+VOID     FUN_140171400(VOID) {}
+VOID     FUN_1400c1ce8(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+VOID     FUN_1400c1b68(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+VOID     CleanupPrimaryPortEntry_529a50(_In_ PVOID Ctx) { UNREFERENCED_PARAMETER(Ctx); }

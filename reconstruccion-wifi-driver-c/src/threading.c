@@ -5,7 +5,7 @@
 #include "include/driver.h"
 
 extern ULONG LookupNamedResource(_In_ PCSTR ResourceName);
-extern BOOLEAN AllocateTrackedMemory(_In_ PWIFI_ADAPTER Adapter, _In_ ULONG Tag,
+extern ULONG AllocateTrackedMemory(_In_ PWIFI_ADAPTER Adapter, _In_ ULONG Tag,
                                      _Out_ PVOID *OutBuffer, _In_ SIZE_T Size);
 extern VOID WPP_SF_L(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid,
                      _In_ LONG Value);

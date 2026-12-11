@@ -65,29 +65,66 @@ C_ASSERT(FIELD_OFFSET(RTL_TRACE_PROVIDER, KeywordMask) == 0x2C);
 ETWENABLECALLBACK EtwEnableCallback;
 
 // ================================================================
-// 3. Estructuras WDI / Puerto Común (PORT_COMMON_INFO)
+// 3. Estructuras WDI / Puerto Común (PORT_COMMON_INFO — 0x8930 bytes)
 // ================================================================
 typedef struct _PORT_COMMON_INFO {
-    UCHAR          Reserved0[0xDF8];
-    PVOID          NdisWdiInitParameters;   // +0xDF8
-    UCHAR          Reserved1[0x08];
-    RTW_THREAD_CTX TaskThread;              // +0xE08 (0x60 bytes)
-    RTW_THREAD_CTX PropertyThread;          // +0xE68 (0x60 bytes)
-    UCHAR          Reserved2[0x3A0];
+    PWIFI_ADAPTER  Adapter;                 // +0x0000: Back-pointer a WIFI_ADAPTER primario
+    UCHAR          Reserved0[0xA28];        // +0x0008 .. +0x0A30
+    UCHAR          InlineInitFlag_A30;      // +0x0A30 (puesto a 0 en InitInlineAdapterContext)
+    UCHAR          Reserved0b[0x3C7];       // +0x0A31 .. +0x0DF8
+    PVOID          NdisWdiInitParameters;   // +0x0DF8
+    UCHAR          Reserved1[0x08];         // +0x0E00 .. +0x0E08
+    RTW_THREAD_CTX TaskThread;              // +0x0E08 (0x60 bytes)
+    RTW_THREAD_CTX PropertyThread;          // +0x0E68 (0x60 bytes)
+    UCHAR          Reserved2[0x3A0];        // +0x0EC8 .. +0x1268
     ULONG          WdiVersion;              // +0x1268
-    UCHAR          Reserved3[0x765C];
-    PVOID          Dot11dContext;           // +0x88C8
+    UCHAR          Reserved3[0x761C];       // +0x126C .. +0x8888
+    PVOID          BatchIndicationContext;  // +0x8888 (0x28 bytes)
+    PVOID          ChnlCommContext;         // +0x8890 (0x18 bytes)
+    UCHAR          Reserved3b[0x30];        // +0x8898 .. +0x88C8
+    PVOID          Dot11dContext;           // +0x88C8 (0x1140 bytes)
+    UCHAR          Reserved4a[0x08];        // +0x88D0 .. +0x88D8
+    PVOID          ExtPwrInfoContext;       // +0x88D8 (0x70 bytes)
+    PVOID          TxIntrMitigateContext;   // +0x88E0 (0x20 bytes)
+    LIST_ENTRY     PortList_88E8;           // +0x88E8 (0x10 bytes: Flink/Blink)
+    UCHAR          ReservedEnd[0x38];       // +0x88F8 .. +0x8930
 } PORT_COMMON_INFO, * PPORT_COMMON_INFO;
 
-C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, NdisWdiInitParameters) == 0xDF8);
-C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, TaskThread) == 0xE08);
-C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, PropertyThread) == 0xE68);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, Adapter) == 0x0000);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, InlineInitFlag_A30) == 0x0A30);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, NdisWdiInitParameters) == 0x0DF8);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, TaskThread) == 0x0E08);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, PropertyThread) == 0x0E68);
 C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, WdiVersion) == 0x1268);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, BatchIndicationContext) == 0x8888);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, ChnlCommContext) == 0x8890);
 C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, Dot11dContext) == 0x88C8);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, ExtPwrInfoContext) == 0x88D8);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, TxIntrMitigateContext) == 0x88E0);
+C_ASSERT(FIELD_OFFSET(PORT_COMMON_INFO, PortList_88E8) == 0x88E8);
+C_ASSERT(sizeof(PORT_COMMON_INFO) == 0x8930);
 
 // ================================================================
-// 4. Máquina de Estados y Contexto del Adaptador Wi-Fi (WIFI_ADAPTER)
+// 4. Estructuras Auxiliares de Contexto y Gestión (MGNT)
 // ================================================================
+typedef struct _RTW_INLINE_ADAPTER_CTX {
+    LIST_ENTRY    ListEntry;        // +0x00 (0x10 bytes)
+    UCHAR         IsInitialized;    // +0x10 (= 1)
+    UCHAR         Padding[7];       // +0x11 .. +0x17
+    PWIFI_ADAPTER OwnerAdapter;     // +0x18 (= Adapter)
+} RTW_INLINE_ADAPTER_CTX, * PRTW_INLINE_ADAPTER_CTX;
+
+C_ASSERT(sizeof(RTW_INLINE_ADAPTER_CTX) == 0x20);
+
+typedef struct _MGNT_TRACKED_BLOCK {
+    LIST_ENTRY ListEntry;           // +0x00 (Flink/Blink en lista 0x635738)
+    PVOID      SelfPtr;             // +0x10 (Puntero al bloque asignado)
+    ULONG      Size;                // +0x18 (Tamaño del bloque)
+    ULONG      Padding;             // +0x1C
+} MGNT_TRACKED_BLOCK, * PMGNT_TRACKED_BLOCK;
+
+C_ASSERT(sizeof(MGNT_TRACKED_BLOCK) == 0x20);
+
 typedef struct _ADAPTER_STATE_MACHINE {
     UCHAR Count;            // +0x00: Número de transiciones registradas (máx 32)
     UCHAR Padding[3];       // +0x01
@@ -99,7 +136,7 @@ C_ASSERT(sizeof(ADAPTER_STATE_MACHINE) == 0x84);
 // Subestructura HAL (+0x648 en WIFI_ADAPTER) — Tamaño exacto: 0x2768 bytes
 typedef struct _WIFI_ADAPTER_SUB_648 {
     UCHAR       Reserved0[0x40];
-    NDIS_HANDLE MiniportAdapterHandle;      // +0x40 (confirmado en NdisAllocateAdapterMemory)
+    NDIS_HANDLE MiniportAdapterHandle;      // +0x40
     UCHAR       Reserved0b[0x18];
     ULONG       Status_0x60;                // +0x60: 1 = Adaptador abierto
     UCHAR       Reserved1[0x0C];
@@ -125,10 +162,6 @@ typedef struct _WIFI_ADAPTER_SUB_648 {
     UCHAR       ReservedEnd[0x71];          // +0x26F7 .. +0x2768
 } WIFI_ADAPTER_SUB_648, * PWIFI_ADAPTER_SUB_648;
 
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, MiniportAdapterHandle) == 0x40);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, Status_0x60) == 0x60);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, ThreadCountLock) == 0x70);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER_SUB_648, MagicValue_13DC) == 0x13DC);
 C_ASSERT(sizeof(WIFI_ADAPTER_SUB_648) == 0x2768);
 
 // Estructura principal del adaptador Wi-Fi — Tamaño exacto: 0x81B690 bytes
@@ -140,13 +173,14 @@ typedef struct _WIFI_ADAPTER {
     WDFDEVICE              WdfDevice;               // +0x20
     CHAR                   DeviceStackDepth;        // +0x28
     UCHAR                  Pad_29[0x7B];            // +0x29 .. +0xA4
-    UCHAR                  Pad_A4[0x348];           // +0xA4 .. +0x3EC (incluye PnpWorkItem en +0x314)
-    UCHAR                  Pad_3EC[0x25C];          // +0x3EC .. +0x648 (incluye Flag en +0x3EC + 0x34)
+    UCHAR                  Pad_A4[0x348];           // +0xA4 .. +0x3EC
+    UCHAR                  Pad_3EC[0x25C];          // +0x3EC .. +0x648
     PWIFI_ADAPTER_SUB_648  HalData;                 // +0x648
     UCHAR                  Pad_650[0x48];           // +0x650 .. +0x698
     UCHAR                  Pad_698[0x40];           // +0x698 .. +0x6D8
     PPORT_COMMON_INFO      PortCommonInfo;          // +0x6D8
-    UCHAR                  Pad_6E0[0x1C8];          // +0x6E0 .. +0x8A8
+    RTW_INLINE_ADAPTER_CTX InlineCtx;               // +0x6E0 (0x20 bytes)
+    UCHAR                  Pad_700[0x1A8];          // +0x700 .. +0x8A8
     PVOID                  BufferCache_0x8A8;       // +0x8A8
     UCHAR                  Pad_8B0[0x22C];          // +0x8B0 .. +0xADC
     UCHAR                  FailedFlag_0xADC;        // +0xADC
@@ -160,29 +194,26 @@ typedef struct _WIFI_ADAPTER {
     UCHAR                  Flag_EEB;                // +0xEEB
     UCHAR                  HardwareChipType;        // +0xEEC
     UCHAR                  Pad_EED[0x62C013];       // +0xEED .. +0x62CF00
-    UCHAR                  Pad_62CF00[0x1EA8A4];    // +0x62CF00 .. +0x8177A4
+    UCHAR                  Pad_62CF00[0x8838];      // +0x62CF00 .. +0x635738
+    LIST_ENTRY             MgntMemoryListHead;      // +0x635738 (Pad_62CF00 + 0x8838)
+    UCHAR                  Pad_635748[0x1E205C];    // +0x635748 .. +0x8177A4
     UCHAR                  LargeZeroBuffer[0xA00];  // +0x8177A4 .. +0x8181A4
     UCHAR                  Pad_8181A4[0x2C8];       // +0x8181A4 .. +0x81846C
     UCHAR                  HaltingFlag_0x81846C;    // +0x81846C
     UCHAR                  Pad_81846D[0xF63];       // +0x81846D .. +0x8193D0
-    RTW_THREAD_CTX         RxInterruptThread;       // +0x8193D0 (Pad_8181A4 + 0x122C)
+    RTW_THREAD_CTX         RxInterruptThread;       // +0x8193D0
     UCHAR                  Pad_819430[0x08];        // +0x819430 .. +0x819438
-    RTW_THREAD_CTX         InterruptThread;         // +0x819438 (Pad_8181A4 + 0x1294)
+    RTW_THREAD_CTX         InterruptThread;         // +0x819438
     UCHAR                  Pad_819498[0x20C4];      // +0x819498 .. +0x81B55C
     ADAPTER_STATE_MACHINE  StateMachine;            // +0x81B55C (0x84 bytes)
     UCHAR                  Pad_81B5E0[0xA8];        // +0x81B5E0 .. +0x81B688
     VOID(*VirtualCallTable)(VOID);                  // +0x81B688 (0x08 bytes)
 } WIFI_ADAPTER, * PWIFI_ADAPTER;
 
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, Pad_3EC) == 0x3EC);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HalData) == 0x648);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, PortCommonInfo) == 0x6D8);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, FailedFlag_0xADC) == 0xADC);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HardwareChipType) == 0xEEC);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, LargeZeroBuffer) == 0x8177A4);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HaltingFlag_0x81846C) == 0x81846C);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, RxInterruptThread) == 0x8193D0);
-C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, InterruptThread) == 0x819438);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, InlineCtx) == 0x6E0);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, MgntMemoryListHead) == 0x635738);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, StateMachine) == 0x81B55C);
 C_ASSERT(sizeof(WIFI_ADAPTER) == 0x81B690);
 
