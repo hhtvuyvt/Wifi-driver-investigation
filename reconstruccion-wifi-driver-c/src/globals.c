@@ -32,6 +32,15 @@ const GUID                 WPP_Thread_TraceGuid = { 0x22222222, 0x3333, 0x4444,{
 PVOID                      g_LogDispatchFn = NULL;
 PVOID                      g_GlobalDebugContext = NULL;
 
+VOID WPP_SF_c(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ CHAR Value)
+{
+    UNREFERENCED_PARAMETER(Context);
+    UNREFERENCED_PARAMETER(Id);
+    UNREFERENCED_PARAMETER(Guid);
+    UNREFERENCED_PARAMETER(Value);
+}
+
+
 // ── Listas Globales y Sincronización ──────────────────────
 KSPIN_LOCK                 g_DeviceListLock = 0;
 LIST_ENTRY                 g_DeviceList = { 0 };
@@ -80,3 +89,9 @@ UCHAR                      g_SubCompName_DevQueue[16] = { 0 };
 UCHAR                      g_SubCompName_Dpc[16] = { 0 };
 UCHAR                      g_SubCompName_Reserved[16] = { 0 };
 UCHAR                      g_SubCompName_Terminator[16] = { 0 };
+
+// ── Estadísticas de Memoria Rastreada (memory.c) ──────────
+ULONG     g_AllocCount = 0;
+ULONGLONG g_TotalAllocatedBytes = 0;
+ULONG     g_FreeCount = 0;
+ULONGLONG g_TotalFreedBytes = 0;

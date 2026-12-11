@@ -159,4 +159,16 @@ PVOID   GetLogContextPtr(VOID);
 BOOLEAN ShouldLog(UCHAR MinLevel);
 BOOLEAN ShouldLogVerbose(VOID);
 
+// En src/include/driver.h: Declara las variables globales y los prototipos del gestor de memoria:
+
+extern ULONG     g_AllocCount;
+extern ULONGLONG g_TotalAllocatedBytes;
+extern ULONG     g_FreeCount;
+extern ULONGLONG g_TotalFreedBytes;
+
+ULONG LookupNamedResource(_In_ PCSTR ResourceName);
+ULONG AllocateTrackedMemory(_In_opt_ PWIFI_ADAPTER Adapter, _In_ ULONG Tag, _Out_ PVOID* OutBuffer, _In_ SIZE_T Size);
+VOID  FreeTrackedMemory(_In_opt_ PVOID Buffer, _In_ SIZE_T Size);
+
+
 #endif // DRIVER_H

@@ -195,6 +195,7 @@
 		<ClCompile Include="src\threading.c" />
 		<ClCompile Include="src\wait_firmware.c" />
 		<ClCompile Include="src/adapter_context.c" />
+		<ClCompile Include="src\memory.c" />
 	</ItemGroup>
 
 	<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

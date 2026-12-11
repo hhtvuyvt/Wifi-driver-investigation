@@ -238,33 +238,6 @@ NDIS_STATUS WdiStopOperation(_In_ NDIS_HANDLE MiniportAdapterContext)
 // ── Reserva de memoria, recursos y WorkItems ──────────────
 PVOID AllocInitialResource(VOID) { return NULL; }
 
-ULONG LookupNamedResource(_In_ PCSTR ResourceName)
-{
-    UNREFERENCED_PARAMETER(ResourceName);
-    return 'RtwM';
-}
-
-ULONG AllocateTrackedMemory(
-    _In_  PWIFI_ADAPTER Adapter,
-    _In_  ULONG         Tag,
-    _Out_ PVOID* OutBuffer,
-    _In_  SIZE_T        Size
-)
-{
-    UNREFERENCED_PARAMETER(Adapter);
-    if (OutBuffer == NULL || Size == 0) return 1;
-    *OutBuffer = ExAllocatePool2(POOL_FLAG_NON_PAGED, Size, Tag);
-    return (*OutBuffer != NULL) ? 0 : 1;
-}
-
-VOID FreeTrackedMemory(_In_ PVOID Buffer, _In_ SIZE_T Size)
-{
-    UNREFERENCED_PARAMETER(Size);
-    if (Buffer != NULL) {
-        ExFreePoolWithTag(Buffer, 'RtwM');
-    }
-}
-
 VOID InitializePlatformWorkItem(
     _In_     PWIFI_ADAPTER      Adapter,
     _Out_    PRTW_WORK_ITEM_CTX WorkItemCtx,
