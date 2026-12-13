@@ -30,16 +30,11 @@ PVOID                      dword_140594AF8 = NULL;
 const GUID                 WPP_Queue_TraceGuid = { 0x11111111, 0x2222, 0x3333,{ 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB } };
 const GUID                 WPP_Thread_TraceGuid = { 0x22222222, 0x3333, 0x4444,{ 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC } };
 PVOID                      g_LogDispatchFn = NULL;
-PVOID                      g_GlobalDebugContext = NULL;
-
-VOID WPP_SF_c(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ CHAR Value)
-{
-    UNREFERENCED_PARAMETER(Context);
-    UNREFERENCED_PARAMETER(Id);
-    UNREFERENCED_PARAMETER(Guid);
-    UNREFERENCED_PARAMETER(Value);
-}
-
+PRTW_GLOBAL_DEBUG_CONTEXT g_GlobalDebugContext = NULL;
+RTW_GLOBAL_DRIVER_CONFIG  g_GlobalRegDefaults = { 0 };
+UCHAR                     g_GlobalHalSharedBuffer[0x1000] = { 0 };
+RTW_SUBMODULE_DEBUG_TABLE g_SubModuleDebugTable = { 0 };
+RTW_GLOBAL_LOCK_CONTEXT   g_GlobalLockCtx_B = { 0 };
 
 // ── Listas Globales y Sincronización ──────────────────────
 KSPIN_LOCK                 g_DeviceListLock = 0;

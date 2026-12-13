@@ -4,63 +4,9 @@
 
 #include "include/driver.h"
 
-// ── InitDeviceContext (0x140a7bf90 / subcomponentes) ─────
-PVOID InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT SubComponentTable)
-{
-    PVOID ctx = &g_DeviceContext;
-    if (SubComponentTable == NULL) {
-        return NULL;
-    }
-
-    SubComponentTable->IsActive = 1;
-    SubComponentTable->State = 0;
-    SubComponentTable->Name = "DeviceExt";
-    SubComponentTable->Context = (PVOID)((PUCHAR)ctx + 0x00);
-    SubComponentTable->Flags = 0;
-
-    SubComponentTable[1].Name = "WcbQueue";
-    SubComponentTable[1].Context = (PVOID)((PUCHAR)ctx + 0x30); 
-    SubComponentTable[1].State = 0; 
-    SubComponentTable[1].Flags = 0; 
-    SubComponentTable[1].IsActive = (PVOID)1;
-
-    SubComponentTable[2].Name = "DevQueue";
-    SubComponentTable[2].Context = (PVOID)((PUCHAR)ctx + 0x20); 
-    SubComponentTable[2].State = 0; 
-    SubComponentTable[2].Flags = 0; 
-    SubComponentTable[2].IsActive = (PVOID)1;
-
-    SubComponentTable[3].Name = "Dpc";
-    SubComponentTable[3].Context = (PVOID)((PUCHAR)ctx + 0x48); 
-    SubComponentTable[3].State = 0; 
-    SubComponentTable[3].Flags = 0; 
-    SubComponentTable[3].IsActive = (PVOID)1;
-
-    SubComponentTable[4].Name = "Reserved";
-    SubComponentTable[4].Context = (PVOID)((PUCHAR)ctx + 0x50); 
-    SubComponentTable[4].State = 0; 
-    SubComponentTable[4].Flags = 0; 
-    SubComponentTable[4].IsActive = (PVOID)1;
-
-    SubComponentTable[5].Name = "Terminator";
-    SubComponentTable[5].Context = NULL; 
-    SubComponentTable[5].State = 0; 
-    SubComponentTable[5].Flags = 0; 
-    SubComponentTable[5].IsActive = (PVOID)1;
-
-    return (PVOID)SubComponentTable[5].Name;
-}
-
 // ── Inicialización temprana y ETW (pendientes) ───────────
-VOID     LogEventInit(VOID) {}
-VOID     RegisterDevicesOrWmi(VOID) {}
-VOID     CleanupCallbackState(VOID) {}
-NTSTATUS EtwRegisterIfNotRegistered(VOID) { return STATUS_SUCCESS; }
-VOID     InitModuleA(VOID) {}
-VOID     InitModuleB(VOID) {}
-VOID     InitModuleC(VOID) {}
-VOID     InitGlobalDebugContext(VOID) {}
-VOID     Stub_DevicePnP_CancelOidHandler(VOID) {}
+VOID CleanupCallbackState(VOID) {}
+VOID Stub_DevicePnP_CancelOidHandler(VOID) {}
 
 VOID NTAPI EtwEnableCallback(
     _In_ LPCGUID SourceId,
@@ -79,6 +25,23 @@ VOID NTAPI EtwEnableCallback(
     UNREFERENCED_PARAMETER(MatchAllKeyword);
     UNREFERENCED_PARAMETER(FilterData);
     UNREFERENCED_PARAMETER(CallbackContext);
+}
+
+VOID WPP_SF_c(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ CHAR Value)
+{
+    UNREFERENCED_PARAMETER(Context);
+    UNREFERENCED_PARAMETER(Id);
+    UNREFERENCED_PARAMETER(Guid);
+    UNREFERENCED_PARAMETER(Value);
+}
+
+
+VOID LogEventDword(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ ULONG Value)
+{
+    UNREFERENCED_PARAMETER(Context);
+    UNREFERENCED_PARAMETER(Id);
+    UNREFERENCED_PARAMETER(Guid);
+    UNREFERENCED_PARAMETER(Value);
 }
 
 VOID WPP_SF_L(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ LONG Value)

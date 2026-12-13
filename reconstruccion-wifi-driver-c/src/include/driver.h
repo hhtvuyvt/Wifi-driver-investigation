@@ -101,7 +101,27 @@ extern PVOID                      dword_140594F38;
 extern const GUID                 WPP_Queue_TraceGuid;
 extern const GUID                 WPP_Thread_TraceGuid;
 extern PVOID                      g_LogDispatchFn;
-extern PVOID                      g_GlobalDebugContext;
+extern PRTW_GLOBAL_DEBUG_CONTEXT  g_GlobalDebugContext;
+extern RTW_GLOBAL_DRIVER_CONFIG   g_GlobalRegDefaults;
+extern UCHAR                      g_GlobalHalSharedBuffer[0x1000];
+extern RTW_SUBMODULE_DEBUG_TABLE  g_SubModuleDebugTable;
+extern RTW_GLOBAL_LOCK_CONTEXT    g_GlobalLockCtx_B;
+
+// Prototipos de inicialización temprana (driver_init_helpers.c)
+LPCGUID  InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT SubComponentTable);
+VOID     LogEventInit(VOID);
+VOID     RegisterDevicesOrWmi(VOID);
+NTSTATUS EtwRegisterIfNotRegistered(
+    _In_     LPCGUID            ProviderId,
+    _In_opt_ PETWENABLECALLBACK EnableCallback,
+    _In_opt_ PVOID              CallbackContext,
+    _Out_    PREGHANDLE         RegHandle
+);
+VOID     InitModuleA(VOID);
+VOID     InitModuleB(VOID);
+VOID     InitModuleC(VOID);
+VOID     InitGlobalDebugContext(VOID);
+VOID     CleanupGlobalDebugContext(VOID);
 
 // ── Listas Globales y Sincronización ──
 extern KSPIN_LOCK                 g_DeviceListLock;

@@ -13,10 +13,10 @@ NDIS_STATUS RtwRegisterMiniportWrapper(
 );
 
 NDIS_STATUS RtwInternalRegisterWdiMiniport(
-    _In_  PRTW_GLOBAL_DRIVER_CONTEXT              GlobalContext,
-    _In_  PNDIS_MINIPORT_DRIVER_CHARACTERISTICS   NdisChars,
+    _In_  PRTW_GLOBAL_DRIVER_CONTEXT                GlobalContext,
+    _In_  PNDIS_MINIPORT_DRIVER_CHARACTERISTICS     NdisChars,
     _In_  PNDIS_MINIPORT_DRIVER_WDI_CHARACTERISTICS WdiChars,
-    _Out_ PNDIS_HANDLE                            NdisDriverHandle
+    _Out_ PNDIS_HANDLE                              NdisDriverHandle
 );
 
 #endif // REGISTRATION_H

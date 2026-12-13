@@ -6,6 +6,17 @@
 
 #define RTW_MIN_NDIS_VERSION 0x00060032
 
+// Prototipo del callback de habilitación ETW (definido en stubs.c / logging.c)
+extern VOID NTAPI EtwEnableCallback(
+    _In_ LPCGUID SourceId,
+    _In_ ULONG ControlCode,
+    _In_ UCHAR Level,
+    _In_ ULONGLONG MatchAnyKeyword,
+    _In_ ULONGLONG MatchAllKeyword,
+    _In_opt_ PEVENT_FILTER_DESCRIPTOR FilterData,
+    _In_opt_ PVOID CallbackContext
+);
+
 NTSTATUS DriverEntry(
     _In_ PDRIVER_OBJECT  DriverObject,
     _In_ PUNICODE_STRING RegistryPath
@@ -23,7 +34,12 @@ NTSTATUS DriverEntry(
     g_DeviceContext.CurrentIrp = NULL;
     RegisterDevicesOrWmi();
     InitCallbackState(&g_EtwRegState, 0, 0);
-    EtwRegisterIfNotRegistered();
+    EtwRegisterIfNotRegistered(
+        &g_EtwProviderGuid,
+        EtwEnableCallback,
+        &g_EtwCallbackContext,
+        &g_EtwRegHandle
+    );
 
     // 2. Inicialización de subsistemas internos y listas globales
     InitModuleA();
@@ -45,7 +61,7 @@ NTSTATUS DriverEntry(
 
     // 4. Creación del objeto WDFDRIVER en modo Miniport (sin interceptar IRPs de NDIS)
     WDF_DRIVER_CONFIG_INIT(&wdfConfig, WDF_NO_EVENT_CALLBACK);
-    wdfConfig.DriverInitFlags |= WdfDriverInitNonPnpDriver;
+    wdfConfig.DriverInitFlags |= WdfDriverInitNoDispatchOverride;
 
     status = WdfDriverCreate(
         DriverObject,
@@ -88,6 +104,11 @@ NTSTATUS DriverEntry(
     return STATUS_SUCCESS;
 
 Cleanup:
+    if (NdisMiniportDriverHandle != NULL) {
+        NdisMDeregisterWdiMiniportDriver(NdisMiniportDriverHandle);
+        NdisMiniportDriverHandle = NULL;
+    }
+
     if (g_EtwRegHandle != 0) {
         REGHANDLE savedHandle = g_EtwRegHandle;
         g_EtwRegHandle = 0;

@@ -12,27 +12,120 @@
 #include "threading.h"
 
 // ================================================================
-// 1. Estructuras de Contexto Global y Subcomponentes
+// Estructuras de Subcomponentes, ETW y Configuración Global (DriverEntry)
 // ================================================================
 typedef struct _DEVICE_SUB_COMPONENT {
-    ULONG State;
-    PCSTR Name;
-    PVOID Context;
-    ULONG Flags;
-    PVOID IsActive;
+    ULONGLONG State;          // +0x00
+    LPCGUID   ComponentGuid;  // +0x08
+    PVOID     Context;        // +0x10
+    PVOID     Reserved1;      // +0x18
+    ULONGLONG Flags;          // +0x20
+    ULONGLONG IsActive;       // +0x28
+    PVOID     Reserved2;      // +0x30
+    PVOID     Reserved3;      // +0x38
 } DEVICE_SUB_COMPONENT, * PDEVICE_SUB_COMPONENT;
 
+C_ASSERT(sizeof(DEVICE_SUB_COMPONENT) == 0x40);
+
+typedef struct _RTW_TRACE_PROVIDER_NODE {
+    PVOID                            WmiCallback;    // +0x00 (modo legacy WMI)
+    LPCGUID                          ProviderGuid;   // +0x08 (pasado a EtwRegister)
+    struct _RTW_TRACE_PROVIDER_NODE* NextNode;       // +0x10
+    UCHAR                            Reserved[0x20]; // +0x18 .. +0x38
+    REGHANDLE                        RegHandle;      // +0x38
+} RTW_TRACE_PROVIDER_NODE, * PRTW_TRACE_PROVIDER_NODE;
+
+C_ASSERT(sizeof(RTW_TRACE_PROVIDER_NODE) == 0x40);
+
 typedef struct _RTW_DEVICE_CONTEXT {
-    PIRP                 CurrentIrp;
-    DEVICE_SUB_COMPONENT SubComponents[6];
+    UCHAR                Header[0x20];             // +0x00 .. +0x20
+    PIRP                 CurrentIrp;               // +0x20
+    UCHAR                Header2[0x18];            // +0x28 .. +0x40
+    UCHAR                SubCompContexts[5][0x40]; // +0x40 .. +0x180
+    DEVICE_SUB_COMPONENT SubComponents[6];         // +0x180 .. +0x300
     UCHAR                Reserved[0x100];
 } RTW_DEVICE_CONTEXT, * PRTW_DEVICE_CONTEXT;
 
+C_ASSERT(FIELD_OFFSET(RTW_DEVICE_CONTEXT, CurrentIrp) == 0x20);
+C_ASSERT(FIELD_OFFSET(RTW_DEVICE_CONTEXT, SubCompContexts) == 0x40);
+
+#pragma pack(push, 4)
+typedef struct _RTW_GLOBAL_DRIVER_CONFIG {
+    ULONG     InitState_00;         // +0x00 (4)
+    ULONG     Reserved_04;          // +0x04 (4)
+    ULONG     DefaultMode_08;       // +0x08 (4)
+    USHORT    SubMode_0C;           // +0x0C (2)
+    UCHAR     ByteFlag_0E;          // +0x0E (1)
+    UCHAR     Padding_0F;           // +0x0F (1) -> suma 0x10
+    ULONGLONG ZeroField_10;         // +0x10 (8)
+    ULONGLONG ZeroField_18;         // +0x18 (8)
+    ULONG     ZeroField_20;         // +0x20 (4) -> suma 0x24
+    ULONGLONG EnableFlag_24;        // +0x24 (8)
+    ULONGLONG ZeroField_2C;         // +0x2C (8) -> suma 0x34
+    ULONG     EnableFlag_34;        // +0x34 (4)
+    ULONG     EnableFlag_38;        // +0x38 (4)
+    ULONG     EnableFlag_3C;        // +0x3C (4)
+    ULONG     EnableFlag_40;        // +0x40 (4)
+    ULONG     Padding_44;           // +0x44 (4) -> suma 0x48
+    ULONGLONG ZeroField_48;         // +0x48 (8) -> suma 0x50
+    UCHAR     Reserved_50[0x10];    // +0x50 (16) -> suma 0x60
+    ULONG     EnableFlag_60;        // +0x60 (4) -> suma 0x64
+} RTW_GLOBAL_DRIVER_CONFIG, * PRTW_GLOBAL_DRIVER_CONFIG;
+#pragma pack(pop)
+
+C_ASSERT(sizeof(RTW_GLOBAL_DRIVER_CONFIG) == 0x64);
+
 typedef struct _RTW_GLOBAL_DRIVER_CONTEXT {
-    UCHAR          Reserved[0x5C];
-    PDRIVER_OBJECT DriverObject;            // +0x5C
-    WCHAR          RegistryPathBuffer[260]; // +0x64 (0x208 bytes)
+    PDRIVER_OBJECT DriverObject;
+    WCHAR          RegistryPathBuffer[260];
+    UCHAR          Reserved[0x40];
 } RTW_GLOBAL_DRIVER_CONTEXT, * PRTW_GLOBAL_DRIVER_CONTEXT;
+
+typedef struct _RTW_SUBMODULE_DEBUG_TABLE {
+    PCSTR ModuleTags[8];    // +0x00 .. +0x40 ("[MANS]", "[RTOS]", etc.)
+    UCHAR StateData[0x84];  // +0x40 .. +0xC4
+} RTW_SUBMODULE_DEBUG_TABLE, * PRTW_SUBMODULE_DEBUG_TABLE;
+
+C_ASSERT(sizeof(RTW_SUBMODULE_DEBUG_TABLE) == 0xC8);
+
+typedef struct _RTW_GLOBAL_LOCK_CONTEXT {
+    ULONGLONG  Field_00;    // +0x00
+    ULONGLONG  Field_08;    // +0x08
+    ULONGLONG  Field_10;    // +0x10
+    KSPIN_LOCK Lock;        // +0x18
+} RTW_GLOBAL_LOCK_CONTEXT, * PRTW_GLOBAL_LOCK_CONTEXT;
+
+C_ASSERT(sizeof(RTW_GLOBAL_LOCK_CONTEXT) == 0x20);
+
+typedef struct _RTW_GLOBAL_DEBUG_CONTEXT {
+    ULONG      Flags;               // +0x00 (bit 0x01 = Initialized)
+    ULONG      Padding_04;          // +0x04
+    KSPIN_LOCK Lock;                // +0x08
+    KIRQL      SavedIrql;           // +0x10
+    UCHAR      Padding_11[7];       // +0x11 .. +0x18
+    LONG       ActiveRefCount;      // +0x18
+    ULONG      Padding_1C;          // +0x1C
+    LIST_ENTRY ListHead1;           // +0x20 (nodos de 0x1028 bytes)
+    ULONG      List1Count;          // +0x30
+    ULONG      Padding_34;          // +0x34
+    LIST_ENTRY ListHead2;           // +0x38 (nodos de 0xA8 bytes)
+    ULONG      List2Count;          // +0x48
+    ULONG      Padding_4C;          // +0x4C
+    LIST_ENTRY ListHead3;           // +0x50 (nodos de 0x128 bytes)
+    ULONG      List3Count;          // +0x60
+    UCHAR      DebugBuffer[0x404];  // +0x64 .. +0x468
+} RTW_GLOBAL_DEBUG_CONTEXT, * PRTW_GLOBAL_DEBUG_CONTEXT;
+
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, Lock) == 0x08);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, SavedIrql) == 0x10);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, ActiveRefCount) == 0x18);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, ListHead1) == 0x20);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, List1Count) == 0x30);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, ListHead2) == 0x38);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, List2Count) == 0x48);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, ListHead3) == 0x50);
+C_ASSERT(FIELD_OFFSET(RTW_GLOBAL_DEBUG_CONTEXT, List3Count) == 0x60);
+C_ASSERT(sizeof(RTW_GLOBAL_DEBUG_CONTEXT) == 0x468);
 
 // ================================================================
 // 2. Telemetría / WPP / ETW Tracing
@@ -218,19 +311,10 @@ C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, StateMachine) == 0x81B55C);
 C_ASSERT(sizeof(WIFI_ADAPTER) == 0x81B690);
 
 // ================================================================
-// 5. Prototipos globales de inicialización y logging
+// 5. Prototipos globales de logging y trazas ETW
 // ================================================================
-PVOID    InitDeviceContext(_Out_ PDEVICE_SUB_COMPONENT Table);
-VOID     LogEventInit(VOID);
-VOID     RegisterDevicesOrWmi(VOID);
 ULONG    NTAPI InitCallbackState(_Inout_ PRTL_ETW_REGISTRATION_STATE Context, _In_opt_ PWSTR ProviderName, _In_opt_ PWSTR GroupName);
 VOID     CleanupCallbackState(VOID);
-NTSTATUS EtwRegisterIfNotRegistered(VOID);
-VOID     InitModuleA(VOID);
-VOID     InitModuleB(VOID);
-VOID     InitModuleC(VOID);
-
-VOID     InitGlobalDebugContext(VOID);
 VOID     Stub_DevicePnP_CancelOidHandler(VOID);
 
 NTSTATUS LogSimple(_In_ PVOID ContextPtr, _In_ ULONG Tag, _In_ const VOID* LogData);
