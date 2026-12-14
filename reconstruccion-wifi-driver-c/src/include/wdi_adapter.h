@@ -55,7 +55,7 @@ NTSTATUS NdisAllocateAdapterMemory(
     _In_  SIZE_T         AdapterSize
 );
 
-NTSTATUS    N6PciFindAdapter(
+NDIS_STATUS    N6PciFindAdapter(
     _In_  PWIFI_ADAPTER       Adapter,
     _In_  PNDIS_RESOURCE_LIST AllocatedResources,
     _Out_ PINT                OutErrorCode,
@@ -67,7 +67,7 @@ VOID        InitComponentA(_In_ PWIFI_ADAPTER Adapter);
 VOID        InitComponentB(_In_ PWIFI_ADAPTER Adapter);
 NTSTATUS    InitHwStep1(_In_ PWIFI_ADAPTER Adapter);
 BOOLEAN     PciCheckDevice(_In_ PNDIS_HANDLE MiniportHandlePtr);
-BOOLEAN     CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR ChipType);
+BOOLEAN     CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ USHORT ChipType);
 VOID        InitPreHw(_In_ PWIFI_ADAPTER Adapter);
 VOID        InitPrePhy(_In_ PWIFI_ADAPTER Adapter);
 NTSTATUS    RtwInitHardwarePhase4(_In_ PWIFI_ADAPTER Adapter);

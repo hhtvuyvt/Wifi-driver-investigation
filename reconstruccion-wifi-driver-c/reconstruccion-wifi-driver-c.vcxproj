@@ -197,6 +197,7 @@
 		<ClCompile Include="src/adapter_context.c" />
 		<ClCompile Include="src\memory.c" />
 		<ClCompile Include="src\driver_init_helpers.c" />
+		<ClCompile Include="src\pci_bus.c" />
 	</ItemGroup>
 
 	<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

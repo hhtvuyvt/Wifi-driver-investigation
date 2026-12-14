@@ -20,11 +20,13 @@ extern VOID LogEventDword(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid,
 typedef NTSTATUS(NTAPI* PFN_PS_GET_VERSION)(PULONG, PULONG, PULONG, PUNICODE_STRING);
 typedef NTSTATUS(NTAPI* PFN_ETW_REGISTER_CLASSIC)(LPCGUID, ULONG, PETWENABLECALLBACK, PVOID, PREGHANDLE);
 
+typedef NTSTATUS(NTAPI* PFN_ETW_UNREGISTER)(REGHANDLE RegHandle);
+
 static PFN_PS_GET_VERSION       g_pfnPsGetVersion = NULL;
 static PVOID                    g_pfnWmiTraceMessage = NULL;
 static PVOID                    g_pfnWmiQueryTraceInformation = NULL;
 static PFN_ETW_REGISTER_CLASSIC g_pfnEtwRegister = NULL;
-static PVOID                    g_pfnEtwUnregister = NULL;
+static PFN_ETW_UNREGISTER       g_pfnEtwUnregister = NULL;
 
 // GUIDs reales de subcomponentes extraídos de .rdata (0x1404cf620 .. 0x1404cf670)
 static const GUID g_SubCompGuid_0 = { 0xE62B367E, 0xB2F0, 0x4571,{ 0x8C, 0x6A, 0x35, 0x51, 0xA3, 0xA5, 0xA6, 0xB9 } };
@@ -89,7 +91,7 @@ VOID LogEventInit(VOID)
         g_pfnEtwRegister = (PFN_ETW_REGISTER_CLASSIC)(ULONG_PTR)MmGetSystemRoutineAddress(&routineName);
         if (g_pfnEtwRegister != NULL) {
             RtlInitUnicodeString(&routineName, L"EtwUnregister");
-            g_pfnEtwUnregister = MmGetSystemRoutineAddress(&routineName);
+            g_pfnEtwUnregister = (PFN_ETW_UNREGISTER)(ULONG_PTR)MmGetSystemRoutineAddress(&routineName);
             g_OperationMode = 4;
         }
     }
@@ -313,5 +315,33 @@ VOID InitGlobalDebugContext(VOID)
             LogEventNoName(g_TraceProvider.ContextPtr, 0x4B, &g_EtwProviderGuid, allocStatus);
         }
         CleanupGlobalDebugContext();
+    }
+}
+
+// ================================================================
+// CleanupCallbackState (0x140ad2190)
+// Desregistra todos los proveedores ETW/WMI registrados en RegisterDevicesOrWmi
+// ================================================================
+VOID CleanupCallbackState(VOID)
+{
+    PRTW_TRACE_PROVIDER_NODE node;
+
+    if ((PVOID)g_TraceProvider.ContextPtr != (PVOID)&g_TraceProvider) {
+        node = (PRTW_TRACE_PROVIDER_NODE)g_TraceProvider.ContextPtr;
+
+        if (g_OperationMode == 4 && g_pfnEtwUnregister != NULL) {
+            while (node != NULL) {
+                if (node->RegHandle != 0) {
+                    g_pfnEtwUnregister(node->RegHandle);
+                    node->RegHandle = 0;
+                }
+                node = node->NextNode;
+            }
+        }
+        else if (g_OperationMode == 2 && node != NULL) {
+            IoWMIRegistrationControl((PDEVICE_OBJECT)node, 0x80000002);
+        }
+
+        g_TraceProvider.ContextPtr = &g_TraceProvider;
     }
 }

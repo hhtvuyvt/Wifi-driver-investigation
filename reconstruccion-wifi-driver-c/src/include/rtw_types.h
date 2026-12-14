@@ -228,9 +228,15 @@ C_ASSERT(sizeof(ADAPTER_STATE_MACHINE) == 0x84);
 
 // Subestructura HAL (+0x648 en WIFI_ADAPTER) — Tamaño exacto: 0x2768 bytes
 typedef struct _WIFI_ADAPTER_SUB_648 {
-    UCHAR       Reserved0[0x40];
+    UCHAR       Reserved0[0x28];
+    ULONG       PciBar0;                    // +0x28: BaseAddresses[0]
+    ULONG       PciBar1;                    // +0x2C: BaseAddresses[1]
+    UCHAR       PciInterruptLine;           // +0x30
+    UCHAR       Reserved0a;                 // +0x31
+    USHORT      PciCommand;                 // +0x32
+    UCHAR       Reserved0b[0x0C];
     NDIS_HANDLE MiniportAdapterHandle;      // +0x40
-    UCHAR       Reserved0b[0x18];
+    UCHAR       Reserved0c[0x18];
     ULONG       Status_0x60;                // +0x60: 1 = Adaptador abierto
     UCHAR       Reserved1[0x0C];
     KSPIN_LOCK  ThreadCountLock;            // +0x70
@@ -259,53 +265,73 @@ C_ASSERT(sizeof(WIFI_ADAPTER_SUB_648) == 0x2768);
 
 // Estructura principal del adaptador Wi-Fi — Tamaño exacto: 0x81B690 bytes
 typedef struct _WIFI_ADAPTER {
-    NDIS_HANDLE            MiniportAdapterHandle;   // +0x00
-    PDEVICE_OBJECT         PhysicalDeviceObject;    // +0x08
-    PDEVICE_OBJECT         FunctionalDeviceObject;  // +0x10
-    PDEVICE_OBJECT         NextDeviceObject;        // +0x18
-    WDFDEVICE              WdfDevice;               // +0x20
-    CHAR                   DeviceStackDepth;        // +0x28
-    UCHAR                  Pad_29[0x7B];            // +0x29 .. +0xA4
-    UCHAR                  Pad_A4[0x348];           // +0xA4 .. +0x3EC
-    UCHAR                  Pad_3EC[0x25C];          // +0x3EC .. +0x648
-    PWIFI_ADAPTER_SUB_648  HalData;                 // +0x648
-    UCHAR                  Pad_650[0x48];           // +0x650 .. +0x698
-    UCHAR                  Pad_698[0x40];           // +0x698 .. +0x6D8
-    PPORT_COMMON_INFO      PortCommonInfo;          // +0x6D8
-    RTW_INLINE_ADAPTER_CTX InlineCtx;               // +0x6E0 (0x20 bytes)
-    UCHAR                  Pad_700[0x1A8];          // +0x700 .. +0x8A8
-    PVOID                  BufferCache_0x8A8;       // +0x8A8
-    UCHAR                  Pad_8B0[0x22C];          // +0x8B0 .. +0xADC
-    UCHAR                  FailedFlag_0xADC;        // +0xADC
-    UCHAR                  PnPFlag_ADD;             // +0xADD
-    UCHAR                  Pad_ADE[0x6A];           // +0xADE .. +0xB48
-    PVOID                  VTable_0xB48;            // +0xB48
-    UCHAR                  Pad_B50[0x320];          // +0xB50 .. +0xE70
-    PVOID                  CommandContext_0xE70;    // +0xE70
-    UCHAR                  Pad_E78[0x72];           // +0xE78 .. +0xEEA
-    UCHAR                  IsActive_EEA;            // +0xEEA
-    UCHAR                  Flag_EEB;                // +0xEEB
-    UCHAR                  HardwareChipType;        // +0xEEC
-    UCHAR                  Pad_EED[0x62C013];       // +0xEED .. +0x62CF00
-    UCHAR                  Pad_62CF00[0x8838];      // +0x62CF00 .. +0x635738
-    LIST_ENTRY             MgntMemoryListHead;      // +0x635738 (Pad_62CF00 + 0x8838)
-    UCHAR                  Pad_635748[0x1E205C];    // +0x635748 .. +0x8177A4
-    UCHAR                  LargeZeroBuffer[0xA00];  // +0x8177A4 .. +0x8181A4
-    UCHAR                  Pad_8181A4[0x2C8];       // +0x8181A4 .. +0x81846C
-    UCHAR                  HaltingFlag_0x81846C;    // +0x81846C
-    UCHAR                  Pad_81846D[0xF63];       // +0x81846D .. +0x8193D0
-    RTW_THREAD_CTX         RxInterruptThread;       // +0x8193D0
-    UCHAR                  Pad_819430[0x08];        // +0x819430 .. +0x819438
-    RTW_THREAD_CTX         InterruptThread;         // +0x819438
-    UCHAR                  Pad_819498[0x20C4];      // +0x819498 .. +0x81B55C
-    ADAPTER_STATE_MACHINE  StateMachine;            // +0x81B55C (0x84 bytes)
-    UCHAR                  Pad_81B5E0[0xA8];        // +0x81B5E0 .. +0x81B688
-    VOID(*VirtualCallTable)(VOID);                  // +0x81B688 (0x08 bytes)
+    NDIS_HANDLE            MiniportAdapterHandle;       // +0x00
+    PDEVICE_OBJECT         PhysicalDeviceObject;        // +0x08
+    PDEVICE_OBJECT         FunctionalDeviceObject;      // +0x10
+    PDEVICE_OBJECT         NextDeviceObject;            // +0x18
+    WDFDEVICE              WdfDevice;                   // +0x20
+    CHAR                   DeviceStackDepth;            // +0x28
+    UCHAR                  Pad_29[0x36];                // +0x29 .. +0x5F
+    UCHAR                  Pad_5F[0x19];                // +0x5F .. +0x78 (BDF puente PCIe / ASPM)
+    PVOID                  IoPortMappedBase;            // +0x78 (NdisMRegisterIoPortRange)
+    ULONG                  IoPortPhysicalBase;          // +0x80
+    ULONG                  IoPortLength;                // +0x84
+    PHYSICAL_ADDRESS       MemPhysicalAddress;          // +0x88
+    ULONG                  MemLength;                   // +0x90
+    ULONG                  Pad_94;                      // +0x94
+    PVOID                  MemMappedBase;               // +0x98 (NdisMMapIoSpace - Registros MMIO)
+    ULONG                  InterruptLevel;              // +0xA0
+    UCHAR                  Pad_A4[0x348];               // +0xA4 .. +0x3EC
+    UCHAR                  Pad_3EC[0x25C];              // +0x3EC .. +0x648
+    PWIFI_ADAPTER_SUB_648  HalData;                     // +0x648
+    UCHAR                  Pad_650[0x48];               // +0x650 .. +0x698
+    UCHAR                  Pad_698[0x40];               // +0x698 .. +0x6D8
+    PPORT_COMMON_INFO      PortCommonInfo;              // +0x6D8
+    RTW_INLINE_ADAPTER_CTX InlineCtx;                   // +0x6E0 (0x20 bytes)
+    UCHAR                  Pad_700[0x1A8];              // +0x700 .. +0x8A8
+    PVOID                  BufferCache_0x8A8;           // +0x8A8
+    UCHAR                  Pad_8B0[0x22C];              // +0x8B0 .. +0xADC
+    UCHAR                  FailedFlag_0xADC;            // +0xADC
+    UCHAR                  PnPFlag_ADD;                 // +0xADD
+    UCHAR                  Pad_ADE[0x6A];               // +0xADE .. +0xB48
+    PVOID                  VTable_0xB48;                // +0xB48
+    UCHAR                  Pad_B50[0x320];              // +0xB50 .. +0xE70
+    PVOID                  CommandContext_0xE70;        // +0xE70
+    UCHAR                  Pad_E78[0x72];               // +0xE78 .. +0xEEA
+    UCHAR                  IsActive_EEA;                // +0xEEA
+    UCHAR                  Flag_EEB;                    // +0xEEB
+    USHORT                 HardwareChipType;            // +0xEEC (2 bytes: 0x36 = RTL8822CE)
+    USHORT                 PciVendorID;                 // +0xEEE
+    USHORT                 PciDeviceID;                 // +0xEF0
+    USHORT                 PciSubVendorID;              // +0xEF2
+    USHORT                 PciSubSystemID;              // +0xEF4
+    UCHAR                  PciRevisionID;               // +0xEF6
+    UCHAR                  PcieCapabilityOffset;        // +0xEF7
+    UCHAR                  PcieLinkControl;             // +0xEF8
+    BOOLEAN                PcieClockPowerMgmtEnabled;   // +0xEF9
+    UCHAR                  Pad_EFA[0x62C006];           // +0xEFA .. +0x62CF00
+    UCHAR                  Pad_62CF00[0x8838];          // +0x62CF00 .. +0x635738
+    LIST_ENTRY             MgntMemoryListHead;          // +0x635738 (Pad_62CF00 + 0x8838)
+    UCHAR                  Pad_635748[0x1E205C];        // +0x635748 .. +0x8177A4
+    UCHAR                  LargeZeroBuffer[0xA00];      // +0x8177A4 .. +0x8181A4
+    UCHAR                  Pad_8181A4[0x2C8];           // +0x8181A4 .. +0x81846C
+    UCHAR                  HaltingFlag_0x81846C;        // +0x81846C
+    UCHAR                  Pad_81846D[0xF63];           // +0x81846D .. +0x8193D0
+    RTW_THREAD_CTX         RxInterruptThread;           // +0x8193D0
+    UCHAR                  Pad_819430[0x08];            // +0x819430 .. +0x819438
+    RTW_THREAD_CTX         InterruptThread;             // +0x819438
+    UCHAR                  Pad_819498[0x20C4];          // +0x819498 .. +0x81B55C
+    ADAPTER_STATE_MACHINE  StateMachine;                // +0x81B55C (0x84 bytes)
+    UCHAR                  Pad_81B5E0[0xA8];            // +0x81B5E0 .. +0x81B688
+    VOID(*VirtualCallTable)(VOID);                      // +0x81B688 (0x08 bytes)
 } WIFI_ADAPTER, * PWIFI_ADAPTER;
 
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, IoPortMappedBase) == 0x78);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, MemMappedBase) == 0x98);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HalData) == 0x648);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, PortCommonInfo) == 0x6D8);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, InlineCtx) == 0x6E0);
+C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, HardwareChipType) == 0xEEC);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, MgntMemoryListHead) == 0x635738);
 C_ASSERT(FIELD_OFFSET(WIFI_ADAPTER, StateMachine) == 0x81B55C);
 C_ASSERT(sizeof(WIFI_ADAPTER) == 0x81B690);

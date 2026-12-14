@@ -5,7 +5,6 @@
 #include "include/driver.h"
 
 // ── Inicialización temprana y ETW (pendientes) ───────────
-VOID CleanupCallbackState(VOID) {}
 VOID Stub_DevicePnP_CancelOidHandler(VOID) {}
 
 VOID NTAPI EtwEnableCallback(
@@ -235,26 +234,17 @@ VOID InitializePlatformWorkItem(
 }
 
 // ── Subrutinas de Hardware PCIe / HAL pendientes ──────────
-NTSTATUS N6PciFindAdapter(
-    _In_  PWIFI_ADAPTER       Adapter,
-    _In_  PNDIS_RESOURCE_LIST AllocatedResources,
-    _Out_ PINT                OutErrorCode,
-    _Out_ PINT                OutErrorValue
-)
-{
-    UNREFERENCED_PARAMETER(Adapter);
-    UNREFERENCED_PARAMETER(AllocatedResources);
-    if (OutErrorCode != NULL) *OutErrorCode = 0;
-    if (OutErrorValue != NULL) *OutErrorValue = 0;
-    return STATUS_NOT_SUPPORTED;
-}
-
 VOID     InitPostDeviceCreation(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitComponentA(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitComponentB(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 NTSTATUS InitHwStep1(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_SUCCESS; }
 BOOLEAN  PciCheckDevice(_In_ PNDIS_HANDLE MiniportHandlePtr) { UNREFERENCED_PARAMETER(MiniportHandlePtr); return FALSE; }
-BOOLEAN  CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR ChipType) { UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(ChipType); return FALSE; }
+
+BOOLEAN CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ USHORT ChipType) { 
+    UNREFERENCED_PARAMETER(Adapter); 
+    UNREFERENCED_PARAMETER(ChipType); 
+    return FALSE; 
+}
 VOID     InitPreHw(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitPrePhy(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 
@@ -456,3 +446,63 @@ VOID     FUN_140171400(VOID) {}
 VOID     FUN_1400c1ce8(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     FUN_1400c1b68(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     CleanupPrimaryPortEntry_529a50(_In_ PVOID Ctx) { UNREFERENCED_PARAMETER(Ctx); }
+
+// ── Stubs de Nivel 6 para pci_bus.obj ─────────────────────
+NTSTATUS RtwConfigurePciCacheLineSize(
+    _In_  PWIFI_ADAPTER      Adapter,
+    _In_  PPCI_COMMON_CONFIG PciConfig,
+    _In_  UCHAR              CacheLineSize,
+    _Out_ PULONG             OutErrorCode,
+    _Out_ PULONG             OutErrorValue
+)
+{
+    UNREFERENCED_PARAMETER(Adapter);
+    UNREFERENCED_PARAMETER(PciConfig);
+    UNREFERENCED_PARAMETER(CacheLineSize);
+    if (OutErrorCode != NULL) *OutErrorCode = 0;
+    if (OutErrorValue != NULL) *OutErrorValue = 0;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS RtwQueryPcieClockPowerMgmt(
+    _In_  PWIFI_ADAPTER Adapter,
+    _Out_ PULONG        OutErrorCode,
+    _Out_ PULONG        OutErrorValue,
+    _Out_ PBOOLEAN      OutClockPmEnabled
+)
+{
+    UNREFERENCED_PARAMETER(Adapter);
+    if (OutErrorCode != NULL) *OutErrorCode = 0;
+    if (OutErrorValue != NULL) *OutErrorValue = 0;
+    if (OutClockPmEnabled != NULL) *OutClockPmEnabled = FALSE;
+    return STATUS_SUCCESS;
+}
+
+NTSTATUS FUN_1400419ec(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_SUCCESS; }
+
+VOID FUN_140041458(
+    _In_  PWIFI_ADAPTER Adapter,
+    _In_  USHORT        VendorId,
+    _In_  USHORT        DeviceId,
+    _In_  UCHAR         InterruptLine,
+    _In_  UCHAR         Arg5,
+    _In_  CHAR          Arg6,
+    _In_  UCHAR         Arg7,
+    _Out_ PUCHAR        OutBus,
+    _Out_ PUCHAR        OutDev,
+    _Out_ PUCHAR        OutFunc
+)
+{
+    UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(VendorId);
+    UNREFERENCED_PARAMETER(DeviceId); UNREFERENCED_PARAMETER(InterruptLine);
+    UNREFERENCED_PARAMETER(Arg5); UNREFERENCED_PARAMETER(Arg6); UNREFERENCED_PARAMETER(Arg7);
+    if (OutBus != NULL) *OutBus = 0xFF;
+    if (OutDev != NULL) *OutDev = 0xFF;
+    if (OutFunc != NULL) *OutFunc = 0xFF;
+}
+
+ULONG     FUN_14000b474(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR Bus, _In_ UCHAR Dev, _In_ UCHAR Func, _In_ ULONG Offset) { UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(Bus); UNREFERENCED_PARAMETER(Dev); UNREFERENCED_PARAMETER(Func); UNREFERENCED_PARAMETER(Offset); return 0; }
+VOID      FUN_140043074(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
+ULONG_PTR FUN_140041088(_In_ PWIFI_ADAPTER Adapter, _In_ UCHAR Bus, _In_ UCHAR Dev, _In_ UCHAR Func) { UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(Bus); UNREFERENCED_PARAMETER(Dev); UNREFERENCED_PARAMETER(Func); return 0; }
+VOID      FUN_1400417c8(_In_ PWIFI_ADAPTER Adapter, _In_ PUCHAR AspmState, _Out_ PUSHORT OutCap) { UNREFERENCED_PARAMETER(Adapter); UNREFERENCED_PARAMETER(AspmState); if (OutCap != NULL) *OutCap = 0; }
+VOID      WPP_SF_DDDDDD(_In_ PVOID Context, _In_ USHORT Id, _In_ LPCGUID Guid, _In_ ULONG Val) { UNREFERENCED_PARAMETER(Context); UNREFERENCED_PARAMETER(Id); UNREFERENCED_PARAMETER(Guid); UNREFERENCED_PARAMETER(Val); }
