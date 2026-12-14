@@ -70,7 +70,7 @@ BOOLEAN     PciCheckDevice(_In_ PNDIS_HANDLE MiniportHandlePtr);
 BOOLEAN     CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ USHORT ChipType);
 VOID        InitPreHw(_In_ PWIFI_ADAPTER Adapter);
 VOID        InitPrePhy(_In_ PWIFI_ADAPTER Adapter);
-NTSTATUS    RtwInitHardwarePhase4(_In_ PWIFI_ADAPTER Adapter);
+NDIS_STATUS RtwInitHardwarePhase4(_Inout_ PWIFI_ADAPTER Adapter);
 VOID        InitPhyMac(_In_ PWIFI_ADAPTER Adapter);
 VOID        InitComponentC(_In_ PWIFI_ADAPTER Adapter);
 VOID        InitComponentD(_In_ PWIFI_ADAPTER Adapter);

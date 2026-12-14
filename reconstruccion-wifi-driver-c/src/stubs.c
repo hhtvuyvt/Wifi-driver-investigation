@@ -248,7 +248,6 @@ BOOLEAN CheckResourceAvailability(_In_ PWIFI_ADAPTER Adapter, _In_ USHORT ChipTy
 VOID     InitPreHw(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitPrePhy(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 
-NTSTATUS RtwInitHardwarePhase4(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); return STATUS_NOT_SUPPORTED; }
 VOID     InitPhyMac(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitComponentC(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }
 VOID     InitComponentD(_In_ PWIFI_ADAPTER Adapter) { UNREFERENCED_PARAMETER(Adapter); }

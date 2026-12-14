@@ -596,3 +596,58 @@ NDIS_STATUS N6PciFindAdapter(
     if (OutErrorValue != NULL) *OutErrorValue = 0x103;
     return (NDIS_STATUS)0xC0010006; // NDIS_STATUS_ADAPTER_NOT_FOUND
 }
+
+// ================================================================
+// InitHalChipOperations (FUN_14003d158)
+// Configura el bit 0 del offset PCI 0x05 según HalData + 0x2759
+// ================================================================
+static VOID InitHalChipOperations(_Inout_ PWIFI_ADAPTER Adapter)
+{
+    UCHAR ioEnableFlag = *((PUCHAR)Adapter->HalData + 0x2759);
+    UCHAR pciByte05 = 0;
+
+    if (ioEnableFlag < 2) {
+        if (NdisMGetBusData(Adapter->MiniportAdapterHandle, PCI_WHICHSPACE_CONFIG, 0x05, &pciByte05, 1) == 1) {
+            if (ioEnableFlag == 0) {
+                pciByte05 &= 0xFE;
+            }
+            else {
+                pciByte05 |= 0x01;
+            }
+            NdisMSetBusData(Adapter->MiniportAdapterHandle, PCI_WHICHSPACE_CONFIG, 0x05, &pciByte05, 1);
+        }
+        else if (ShouldLog(4) && (g_TraceProvider.KeywordMask & 0x02)) {
+            LogSimple(g_TraceProvider.ContextPtr, 0x35, &g_EtwProviderGuid);
+        }
+    }
+}
+
+// ================================================================
+// RtwInitHardwarePhase4 (FUN_140042f10)
+// Valida revisión PCIe, configura offset PCI 0x79 y ejecuta InitHalChipOperations
+// ================================================================
+NDIS_STATUS RtwInitHardwarePhase4(_Inout_ PWIFI_ADAPTER Adapter)
+{
+    UCHAR actualRevisionId = Adapter->PciRevisionID;
+
+    if (actualRevisionId == (UCHAR)ExpectedRevisionId(Adapter)) {
+        UCHAR pciReg79 = 0x50;
+        NdisMSetBusData(Adapter->MiniportAdapterHandle, PCI_WHICHSPACE_CONFIG, 0x79, &pciReg79, 1);
+        InitHalChipOperations(Adapter);
+        return NDIS_STATUS_SUCCESS;
+    }
+
+    if (ShouldLog(4) && (g_TraceProvider.KeywordMask & 0x02)) {
+        LogRich(
+            g_TraceProvider.ContextPtr,
+            0x6E,
+            &g_EtwProviderGuid,
+            Adapter->PciVendorID,
+            Adapter->PciDeviceID,
+            actualRevisionId
+        );
+    }
+
+    NdisWriteErrorLogEntry(Adapter->MiniportAdapterHandle, 0xC000138B, 1, 0x101);
+    return (NDIS_STATUS)0xC0010006; // NDIS_STATUS_ADAPTER_NOT_FOUND
+}
